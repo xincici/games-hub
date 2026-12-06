@@ -10,7 +10,6 @@ const { t } = require('../../core/i18n');
 const { getRaw, setRaw } = require('../../core/storage');
 const D = require('../../core/draw');
 const actionLabel = require('../../core/action-label');
-const resultButton = require('../../core/result-button');
 const ParticleField = require('../../core/particles');
 const icons = require('../../core/icons');
 const fabKit = require('../../core/fab');
@@ -54,6 +53,38 @@ function pieceTarget(pos, n) {
 
 // 胶囊（圆头长条）的外轮廓：从左侧半圆「最左一点」出发，顺时针绕一整圈再回到起点。
 // 返回按顺序排列的点列 + 总周长，供「一点出发 → 绕一圈 → 首尾接上」的描边动画使用。
+const STICKER_LIGHT = {
+  ink: '#3F3548', muted: '#7C6D86', card: '#FFFDF7', cream: '#FFF6DF',
+  border: '#4E4259', shadow: '#D8C5B2', tape: 'rgba(255,255,255,0.62)',
+  sky: '#DFF4FF', pink: '#FFE2EC', lemon: '#FFF1B6', mint: '#DDF7E8', lilac: '#EDE3FF',
+  green: '#43B58B', coral: '#FF7E6B', gold: '#F5B94D', white: '#FFFFFF',
+};
+const STICKER_DARK = {
+  ink: '#FFF7EA', muted: '#C8BADB', card: '#332D47', cream: '#29243A',
+  border: '#8C7DA6', shadow: '#171324', tape: 'rgba(255,255,255,0.10)',
+  sky: '#30475A', pink: '#594251', lemon: '#5B5336', mint: '#2F5043', lilac: '#453D5D',
+  green: '#72E0B0', coral: '#FF9B8C', gold: '#FFD36B', white: '#FFFFFF',
+};
+function stickers() { return theme.dark ? STICKER_DARK : STICKER_LIGHT; }
+function stickerCard(c, x, y, w, h, r, fill, C, opts) {
+  const o = opts || {};
+  const off = o.shadow == null ? 4 : o.shadow;
+  if (off > 0) D.fillRoundRect(c, x + 1, y + off, w, h, r, C.shadow);
+  D.fillRoundRect(c, x, y, w, h, r, fill);
+  D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, o.border || 2.2);
+}
+function stickerSparkle(c, x, y, s, color) {
+  c.save();
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.2, s * 0.24);
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x - s, y); c.lineTo(x + s, y);
+  c.moveTo(x, y - s); c.lineTo(x, y + s);
+  c.stroke();
+  c.restore();
+}
+
 const CAP_STEPS = 14;   // 每个半圆采样段数（28 段 ≈ 整圆，误差 < 0.2px）
 function capsuleLoop(len, thick) {
   const r = thick / 2;
@@ -111,6 +142,8 @@ function strokeCapsule(c, loop, frac) {
 class TttScene extends Scene {
   constructor(app) {
     super(app);
+    this.stickerHelp = true;
+    this.stickerChrome = true;
     this.bg = new ParticleField();
     this.mode = getRaw(MODE_KEY, MODE_BOT) === MODE_PVP ? MODE_PVP : MODE_BOT;
     this.board = logic.emptyBoard();
@@ -430,8 +463,15 @@ class TttScene extends Scene {
   }
 
   drawScore(c, T) {
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
-    const q = this.cw / 3;
+    const C = stickers();
+    stickerCard(c, this.cx, this.scoreY, this.cw, this.scoreH, 18, C.card, C, { shadow: 5, border: 2.4 });
+    // 手账胶带 + 小星星，给分数卡一点贴纸感
+    c.save();
+    c.translate(this.cx + 30, this.scoreY + 1);
+    c.rotate(-0.14);
+    D.fillRoundRect(c, -24, -6, 48, 12, 3, C.tape);
+    c.restore();
+    stickerSparkle(c, this.cx + this.cw - 22, this.scoreY + 15, 5, C.gold);
     const pvp = this.mode === MODE_PVP;
     const stats = pvp
       ? [
@@ -444,41 +484,80 @@ class TttScene extends Scene {
         [t('ttt.curStreak'), this.streak],
         [t('ttt.clicks'), this.clicks],
       ];
+    const pad = 8;
+    const gap = 6;
+    const chipW = (this.cw - pad * 2 - gap * 2) / 3;
+    const chipH = this.scoreH - 20;
+    const fills = [C.lemon, C.sky, C.pink];
     stats.forEach(([label, value], i) => {
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
-      D.text(c, label, this.cx + q * (i + 0.5), this.scoreY + 23, {
-        size: 10.5, color: T.muted, align: 'center',
+      const x = this.cx + pad + i * (chipW + gap);
+      const y = this.scoreY + 10;
+      D.fillRoundRect(c, x + 1, y + 3, chipW, chipH, 12, C.shadow);
+      D.fillRoundRect(c, x, y, chipW, chipH, 12, fills[i]);
+      D.strokeRoundRect(c, x + 1, y + 1, chipW - 2, chipH - 2, 12, C.border, 1.8);
+      c.save();
+      c.globalAlpha = 0.55;
+      D.fillRoundRect(c, x + 7, y + 5, chipW - 14, 5, 3, C.white);
+      c.restore();
+      D.text(c, label, x + chipW / 2, y + 17, {
+        size: 10.5, weight: 'bold', color: C.ink, align: 'center',
       });
-      let color = T.text;
-      if (pvp) color = i === 0 ? T.primary : i === 1 ? T.god : T.text;
-      else if (i === 1 && value > 0) color = T.primary;
-      D.text(c, String(value), this.cx + q * (i + 0.5), this.scoreY + 48, {
+      let color = C.ink;
+      if (pvp) color = i === 0 ? C.green : i === 1 ? C.coral : C.ink;
+      else if (i === 1 && value > 0) color = C.coral;
+      D.text(c, String(value), x + chipW / 2, y + 35, {
         size: 22, weight: 'bold', color, align: 'center',
       });
     });
   }
 
   drawOptions(c, T) {
-    D.card(c, this.cx, this.optY, this.cw, this.optH, T);
+    const C = stickers();
+    stickerCard(c, this.cx, this.optY, this.cw, this.optH, 16, C.card, C, { shadow: 4, border: 2.2 });
     const half = this.cw / 2;
-    D.divider(c, this.cx + half, this.optY + this.optH / 2, 24, T.border, 1);
     const side = this.current === 'X' ? 'X' : 'O';
     let text;
     if (this.mode === MODE_BOT) text = (side === 'X' ? t('ttt.yourTurn') : t('ttt.botTurn')) + ` · ${side}`;
     else text = side === 'X' ? t('ttt.turnX') : t('ttt.turnO');
-    D.text(c, text, this.cx + half / 2, this.optY + this.optH / 2 - 8, {
-      size: 13, weight: 'bold', color: T.text, align: 'center',
+    // 左侧对话气泡：谁要落子，用 X/O 的糖果色区分
+    const bubble = { x: this.cx + 12, y: this.optY + 9, w: half - 26, h: this.optH - 18 };
+    const bubbleFill = side === 'X' ? C.sky : C.pink;
+    D.fillRoundRect(c, bubble.x + 1, bubble.y + 3, bubble.w, bubble.h, 13, C.shadow);
+    D.fillRoundRect(c, bubble.x, bubble.y, bubble.w, bubble.h, 13, bubbleFill);
+    D.strokeRoundRect(c, bubble.x + 1, bubble.y + 1, bubble.w - 2, bubble.h - 2, 13, C.border, 2);
+    // 气泡尾巴
+    c.save();
+    c.fillStyle = bubbleFill;
+    c.strokeStyle = C.border;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(bubble.x + bubble.w - 8, bubble.y + bubble.h / 2 - 6);
+    c.lineTo(bubble.x + bubble.w + 8, bubble.y + bubble.h / 2);
+    c.lineTo(bubble.x + bubble.w - 8, bubble.y + bubble.h / 2 + 6);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+    D.text(c, text, bubble.x + bubble.w / 2, bubble.y + 20, {
+      size: 12.5, weight: 'bold', color: C.ink, align: 'center',
     });
     D.text(c, this.mode === MODE_BOT ? t('ttt.modeBot') : t('ttt.modePvp'),
-      this.cx + half / 2, this.optY + this.optH / 2 + 11, {
-        size: 10, color: T.muted, align: 'center',
+      bubble.x + bubble.w / 2, bubble.y + 34, {
+        size: 10, color: C.muted, align: 'center',
       });
+    // 右侧糖果按钮：厚底阴影 + 高光
     const label = t('ttt.newGame');
     const bw = Math.min(112, actionLabel.width(c, label, { size: 13 }));
     const bx = this.cx + half + (half - bw) / 2;
     const by = this.optY + (this.optH - 32) / 2;
-    D.fillRoundRect(c, bx, by, bw, 32, 8, T.primary);
-    actionLabel.draw(c, 'gamepad', label, bx + bw / 2, by + 16, { size: 13, color: '#fff' });
+    D.fillRoundRect(c, bx + 1, by + 4, bw, 32, 10, C.shadow);
+    D.fillRoundRect(c, bx, by, bw, 32, 10, C.lemon);
+    D.strokeRoundRect(c, bx + 1, by + 1, bw - 2, 30, 10, C.border, 2);
+    c.save();
+    c.globalAlpha = 0.55;
+    D.fillRoundRect(c, bx + 8, by + 5, bw - 16, 6, 3, C.white);
+    c.restore();
+    actionLabel.draw(c, 'gamepad', label, bx + bw / 2, by + 16, { size: 13, color: C.ink });
     this.addButton('ttt-new', bx, by, bw, 32, () => this.openConfirm());
   }
 
@@ -494,18 +573,32 @@ class TttScene extends Scene {
   }
 
   drawBoard(c, T) {
-    D.fillRoundRect(c, this.boardX, this.boardY, this.boardSize, this.boardSize, 16, T.boardBg);
-    D.strokeRoundRect(c, this.boardX, this.boardY, this.boardSize, this.boardSize, 16, T.border, 1);
+    const C = stickers();
+    // 棋盘本身也是一张贴纸：奶油纸底 + 粗描边 + 厚投影
+    D.fillRoundRect(c, this.boardX + 2, this.boardY + 5, this.boardSize, this.boardSize, 20, C.shadow);
+    D.fillRoundRect(c, this.boardX, this.boardY, this.boardSize, this.boardSize, 20, C.cream);
+    D.strokeRoundRect(c, this.boardX + 1, this.boardY + 1, this.boardSize - 2, this.boardSize - 2, 20, C.border, 2.8);
+    const cellFills = [C.sky, C.pink, C.lemon, C.mint, C.lilac, C.sky, C.pink, C.lemon, C.mint];
     for (let i = 0; i < 9; i += 1) {
       const r = this.cellRect(i);
-      D.fillRoundRect(c, r.x, r.y, r.w, r.h, 9, theme.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.55)');
-      D.strokeRoundRect(c, r.x, r.y, r.w, r.h, 9, T.tileBorder, 1);
+      D.fillRoundRect(c, r.x + 1, r.y + 3, r.w, r.h, 14, C.shadow);
+      D.fillRoundRect(c, r.x, r.y, r.w, r.h, 14, cellFills[i]);
+      D.strokeRoundRect(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 14, C.border, 1.8);
+      c.save();
+      c.globalAlpha = 0.45;
+      D.fillRoundRect(c, r.x + 8, r.y + 6, r.w - 16, 5, 3, C.white);
+      c.restore();
+      if (!this.board[i]) {
+        c.save();
+        c.globalAlpha = 0.28;
+        D.circle(c, r.x + r.w - 13, r.y + 13, Math.max(1.5, r.w * 0.035), C.ink);
+        c.restore();
+      }
       if (this.board[i]) this.drawPiece(c, i, r);
       if (this.phase === PLAY && !this.board[i] && !(this.mode === MODE_BOT && this.current === 'O') && !this.confirming && !this.helpOpen) {
         this.addButton('ttt-cell-' + i, r.x, r.y, r.w, r.h, () => this.onCell(i));
       }
     }
-    // 胜利连线在 render 里、结算面板之前画，面板出现后会把它盖住。
   }
 
   prunePieceFx() {
@@ -542,6 +635,7 @@ class TttScene extends Scene {
   }
 
   drawPiece(c, idx, r) {
+    const C = stickers();
     const player = this.board[idx];
     const hist = this.history[player] || [];
     const pos = hist.indexOf(idx);
@@ -551,22 +645,43 @@ class TttScene extends Scene {
     const scale = visual.scale;
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
-    const size = r.w * 0.32 * scale;
+    const size = r.w * 0.30 * scale;
+    const color = player === 'X' ? C.green : C.coral;
+    const paint = () => {
+      if (player === 'X') {
+        c.beginPath();
+        c.moveTo(cx - size, cy - size); c.lineTo(cx + size, cy + size);
+        c.moveTo(cx + size, cy - size); c.lineTo(cx - size, cy + size);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.arc(cx, cy, size * 0.92, 0, Math.PI * 2);
+        c.stroke();
+      }
+    };
     c.save();
     c.globalAlpha = alpha;
-    c.strokeStyle = player === 'X' ? theme.tokens.primary : theme.tokens.god;
-    c.lineWidth = Math.max(2.4, r.w * 0.09 * scale);
     c.lineCap = 'round';
+    c.lineJoin = 'round';
+    // 白色贴纸描边 + 糖果色主体
+    c.strokeStyle = C.white;
+    c.lineWidth = Math.max(6, r.w * 0.15 * scale);
+    paint();
+    c.strokeStyle = color;
+    c.lineWidth = Math.max(3.2, r.w * 0.085 * scale);
+    paint();
+    // 小高光，让棋子看起来像亮晶晶的贴纸
+    c.globalAlpha = alpha * 0.9;
+    c.strokeStyle = C.white;
+    c.lineWidth = Math.max(1.4, r.w * 0.028 * scale);
+    c.beginPath();
     if (player === 'X') {
-      c.beginPath();
-      c.moveTo(cx - size, cy - size); c.lineTo(cx + size, cy + size);
-      c.moveTo(cx + size, cy - size); c.lineTo(cx - size, cy + size);
-      c.stroke();
+      c.moveTo(cx - size * 0.68, cy - size * 0.8);
+      c.lineTo(cx - size * 0.32, cy - size * 0.44);
     } else {
-      c.beginPath();
-      c.arc(cx, cy, size * 0.9, 0, Math.PI * 2);
-      c.stroke();
+      c.arc(cx, cy, size * 0.68, Math.PI * 1.12, Math.PI * 1.48);
     }
+    c.stroke();
     c.restore();
   }
 
@@ -585,27 +700,52 @@ class TttScene extends Scene {
   }
 
   drawConfirm(c, T) {
-    c.fillStyle = 'rgba(0,0,0,0.48)';
+    const C = stickers();
+    c.fillStyle = 'rgba(0,0,0,0.42)';
     c.fillRect(0, 0, W, H);
     const w = W - 56;
-    const h = 196;
+    const lines = D.wrapText(c, t('ttt.confirmMsg'), w - 44, 13).slice(0, 3);
+    const h = 118 + lines.length * 20;
     const x = (W - w) / 2;
     const y = (H - h) / 2;
-    D.card(c, x, y, w, h, T);
-    D.text(c, t('ttt.confirmTitle'), x + 20, y + 34, { size: 17, weight: 'bold', color: T.text });
-    D.wrapText(c, t('ttt.confirmMsg'), w - 40, 13).slice(0, 3).forEach((line, i) => {
-      D.text(c, line, x + 20, y + 62 + i * 18, { size: 13, color: T.muted });
+    D.fillRoundRect(c, x + 2, y + 5, w, h, 18, C.shadow);
+    D.fillRoundRect(c, x, y, w, h, 18, C.cream);
+    D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 18, C.border, 2.6);
+    c.save();
+    c.translate(x + 34, y + 2);
+    c.rotate(-0.12);
+    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
+    c.restore();
+    stickerSparkle(c, x + w - 24, y + 24, 5, C.gold);
+    D.text(c, t('ttt.confirmTitle'), x + 22, y + 32, {
+      size: 17, weight: 'bold', color: C.ink,
+    });
+    lines.forEach((line, i) => {
+      D.text(c, line, x + 22, y + 60 + i * 20, { size: 13, color: C.muted });
     });
     this.addButton('ttt-confirm-mask', 0, 0, W, H, () => { this.confirming = false; });
     const gap = 12;
-    const bw = (w - 40 - gap) / 2;
+    const bw = (w - 44 - gap) / 2;
     const by = y + h - 48;
-    D.fillRoundRect(c, x + 20, by, bw, 32, 8, T.enter);
-    D.text(c, t('ttt.cancel'), x + 20 + bw / 2, by + 16, { size: 13, weight: 'bold', color: T.enterColor, align: 'center' });
-    this.addButton('ttt-confirm-cancel', x + 20, by, bw, 32, () => { this.confirming = false; });
-    D.fillRoundRect(c, x + 20 + bw + gap, by, bw, 32, 8, T.primary);
-    D.text(c, t('ttt.confirmOk'), x + 20 + bw + gap + bw / 2, by + 16, { size: 13, weight: 'bold', color: '#fff', align: 'center' });
-    this.addButton('ttt-confirm-ok', x + 20 + bw + gap, by, bw, 32, () => this.startNewGame());
+    this.drawConfirmStickerButton(c, x + 22, by, bw, 32, t('ttt.cancel'), C.lilac,
+      'ttt-confirm-cancel', () => { this.confirming = false; });
+    this.drawConfirmStickerButton(c, x + 22 + bw + gap, by, bw, 32, t('ttt.confirmOk'), C.lemon,
+      'ttt-confirm-ok', () => this.startNewGame());
+  }
+
+  drawConfirmStickerButton(c, x, y, w, h, label, fill, id, onTap) {
+    const C = stickers();
+    D.fillRoundRect(c, x + 1, y + 4, w, h, 9, C.shadow);
+    D.fillRoundRect(c, x, y, w, h, 9, fill);
+    D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 9, C.border, 2);
+    c.save();
+    c.globalAlpha = 0.5;
+    D.fillRoundRect(c, x + 8, y + 5, w - 16, 5, 3, C.white);
+    c.restore();
+    D.text(c, label, x + w / 2, y + h / 2, {
+      size: 13, weight: 'bold', color: C.ink, align: 'center',
+    });
+    this.addButton(id, x, y, w, h, onTap);
   }
 
   // 胜利连线：只播一次生长动画，随后停成一条静态线。
@@ -676,23 +816,90 @@ class TttScene extends Scene {
     if (this.phase !== WON && this.phase !== LOST) return;
     if (Date.now() < this.resultShownAt) return;
     if (!this.resultVisible(200, 'ttt:' + this.resultSerial)) return;
-    share.resultPanel(c, this, this.boardY, this.boardSize, { w: this.boardSize });
-    const cx = W / 2;
-    const cy = this.boardY + this.boardSize / 2;
+    const C = stickers();
+    const lost = this.phase === LOST;
+    const rect = share.resultPanel(c, this, this.boardY, this.boardSize, {
+      radius: 20, color: C.cream, w: this.boardSize,
+    });
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    // 贴纸边框 + 左上胶带
+    D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, 20, C.border, 3);
+    c.save();
+    c.translate(rect.x + 34, rect.y + 2);
+    c.rotate(-0.12);
+    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
+    c.restore();
+    stickerSparkle(c, rect.x + 22, rect.y + 55, 4, lost ? C.coral : C.gold);
+    stickerSparkle(c, rect.x + rect.w - 20, cy + 28, 4, lost ? C.pink : C.sky);
+
     let title;
-    let color = T.win;
-    if (this.mode === MODE_PVP) title = this.winner === 'X' ? t('ttt.xWin') : t('ttt.oWin');
-    else if (this.phase === LOST) { title = t('ttt.youLost'); color = T.lose; }
-    else title = t('ttt.youWin');
-    D.text(c, `${this.phase === LOST ? '💥' : '🎉'} ${title}`, cx, cy - 20, {
-      size: 20, weight: 'bold', color, align: 'center',
+    let titleFill;
+    if (this.mode === MODE_PVP) {
+      title = this.winner === 'X' ? t('ttt.xWin') : t('ttt.oWin');
+      titleFill = this.winner === 'X' ? C.sky : C.pink;
+    } else if (lost) {
+      title = t('ttt.youLost');
+      titleFill = C.pink;
+    } else {
+      title = t('ttt.youWin');
+      titleFill = C.lemon;
+    }
+    const titleText = `${lost ? '💥' : '🎉'} ${title}`;
+    const tw = Math.min(rect.w - 28, D.measure(c, titleText, 18, 'bold') + 36);
+    const th = 34;
+    const tx = cx - tw / 2;
+    const ty = cy - 47;
+    D.fillRoundRect(c, tx + 1, ty + 3, tw, th, 12, C.shadow);
+    D.fillRoundRect(c, tx, ty, tw, th, 12, titleFill);
+    D.strokeRoundRect(c, tx + 1, ty + 1, tw - 2, th - 2, 12, C.border, 2);
+    c.save();
+    c.globalAlpha = 0.5;
+    D.fillRoundRect(c, tx + 8, ty + 4, tw - 16, 5, 3, C.white);
+    c.restore();
+    D.text(c, titleText, cx, ty + th / 2, {
+      size: 17, weight: 'bold', color: C.ink, align: 'center',
     });
+
+    // 两枚小战绩贴纸
+    const pvp = this.mode === MODE_PVP;
+    const chips = pvp
+      ? [[t('ttt.xWins'), this.pvpWins.X], [t('ttt.oWins'), this.pvpWins.O]]
+      : lost
+        ? [[t('ttt.bestStreak'), this.best], [t('ttt.clicks'), this.clicks]]
+        : [[t('ttt.curStreak'), this.streak], [t('ttt.clicks'), this.clicks]];
+    const gap = 6;
+    const chipW = (rect.w - 24 - gap) / 2;
+    const chipY = cy - 5;
+    chips.forEach(([label, value], i) => {
+      const bx = rect.x + 12 + i * (chipW + gap);
+      D.fillRoundRect(c, bx + 1, chipY + 2, chipW, 29, 9, C.shadow);
+      D.fillRoundRect(c, bx, chipY, chipW, 29, 9, i === 0 ? C.sky : C.lemon);
+      D.strokeRoundRect(c, bx + 1, chipY + 1, chipW - 2, 27, 9, C.border, 1.5);
+      D.text(c, label, bx + chipW / 2, chipY + 9, {
+        size: 9.5, weight: 'bold', color: C.muted, align: 'center',
+      });
+      D.text(c, String(value), bx + chipW / 2, chipY + 20, {
+        size: 14, weight: 'bold', color: C.ink, align: 'center',
+      });
+    });
+
+    // 糖果贴纸按钮
     const label = this.mode === MODE_BOT ? t('ttt.nextRoundCta') : t('ttt.replay');
-    const kind = this.mode === MODE_BOT ? 'next' : 'replay';
-    const bw = resultButton.width(c, label);
-    resultButton.draw(c, this, label, kind, cx - bw / 2, cy + 18, {
-      id: 'ttt-replay', onTap: () => { this.startRound(true); },
+    const bw = Math.min(rect.w - 24, Math.max(104, actionLabel.width(c, label, { size: 13 }) + 32));
+    const bx = cx - bw / 2;
+    const by = cy + 34;
+    D.fillRoundRect(c, bx + 1, by + 4, bw, 32, 10, C.shadow);
+    D.fillRoundRect(c, bx, by, bw, 32, 10, lost ? C.pink : C.lemon);
+    D.strokeRoundRect(c, bx + 1, by + 1, bw - 2, 30, 10, C.border, 2);
+    c.save();
+    c.globalAlpha = 0.55;
+    D.fillRoundRect(c, bx + 8, by + 5, bw - 16, 6, 3, C.white);
+    c.restore();
+    actionLabel.draw(c, this.mode === MODE_BOT ? 'play' : 'gamepad', label, cx, by + 16, {
+      size: 13, color: C.ink,
     });
+    this.addButton('ttt-replay', bx, by, bw, 32, () => { this.startRound(true); });
   }
 
   // App 的统一帮助弹窗需要这个方法存在；实际面板由 core/help.js 绘制。

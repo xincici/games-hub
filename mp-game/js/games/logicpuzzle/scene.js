@@ -63,6 +63,7 @@ class LogicPuzzleScene extends Scene {
     this.touch = null;
     this.tapPiece = null;
     this.press = null;
+    this.returnFx = null;
     this.reveal = null;
     this.revealed = false;
     this.randomNewGameOpen = false;
@@ -163,6 +164,7 @@ class LogicPuzzleScene extends Scene {
       this.touch = null;
       this.tapPiece = null;
       this.press = null;
+      this.returnFx = null;
       this.confirming = false;
       this.helpOpen = false;
         this.shakeAt = 0;
@@ -201,6 +203,7 @@ class LogicPuzzleScene extends Scene {
     this.touch = null;
     this.tapPiece = null;
     this.press = null;
+    this.returnFx = null;
     this.reveal = null;
     this.revealed = false;
     this.randomNewGameOpen = false;
@@ -325,6 +328,7 @@ class LogicPuzzleScene extends Scene {
     this.touch = null;
     this.tapPiece = null;
     this.press = null;
+    this.returnFx = null;
   }
 
   cellRect(r, c) {
@@ -379,7 +383,7 @@ class LogicPuzzleScene extends Scene {
   // ---------- 交互 ----------
   canPlay() {
     return this.phase === PLAY && !this.helpOpen && !this.confirming && !this.reveal
-      && !this.randomNewGameOpen && !this.pickerOpen;
+      && !this.randomNewGameOpen && !this.pickerOpen && !this.returnFx;
   }
 
 
@@ -502,9 +506,37 @@ class LogicPuzzleScene extends Scene {
     return false;
   }
 
-  trayDropPoint(p) {
-    return !!p && p.x >= this.trayX && p.x <= this.trayX + this.trayW
-      && p.y >= this.trayY && p.y <= this.trayY + this.trayH;
+  boardAreaPoint(p) {
+    return !!p && p.x >= this.boardX && p.x <= this.boardX + this.boardW
+      && p.y >= this.boardY && p.y <= this.boardY + this.boardH;
+  }
+
+  returnBoardPieceToTray(drag, p) {
+    if (!drag || !drag.fromBoard) return;
+    this.liftBoardDrag();
+    const piece = drag.piece;
+    const index = this.puzzle.pieces.indexOf(piece);
+    const slot = this.traySlotRect(index);
+    const tw = piece.w * this.trayUnit;
+    const th = piece.h * this.trayUnit;
+    const sx = p ? p.x - drag.offX : this.boardX + this.boardW / 2;
+    const sy = p ? p.y - drag.offY : this.boardY + this.boardH / 2;
+    this.returnFx = {
+      piece,
+      from: {
+        x: sx, y: sy,
+        w: piece.w * this.cell + (piece.w - 1) * CELL_GAP,
+        h: piece.h * this.cell + (piece.h - 1) * CELL_GAP,
+      },
+      to: {
+        x: slot.x + (slot.w - tw) / 2,
+        y: slot.y + (slot.h - th) / 2,
+        w: tw, h: th,
+      },
+      at: Date.now(),
+      dur: 320,
+    };
+    this.save();
   }
 
   liftBoardDrag() {
@@ -581,9 +613,9 @@ class LogicPuzzleScene extends Scene {
           return;
         }
         this.liftBoardDrag();
-        if (this.trayDropPoint(p)) {
-          // 拖到候选区松手：留在候选区；这是唯一的「收回」方式。
-          this.save();
+        // 拖出游戏区（棋盘）松手：回候选区，不要求必须落在候选区上方。
+        if (!this.boardAreaPoint(p)) {
+          this.returnBoardPieceToTray(drag, p);
           return;
         }
         const target = this.dropTarget(drag, p);
@@ -631,6 +663,7 @@ class LogicPuzzleScene extends Scene {
     this.touch = null;
     this.tapPiece = null;
     this.press = null;
+    this.returnFx = null;
     this.reveal = { t: 0, plans: this.buildRevealPlans(), hidden: new Set(), settled: 0 };
     if (this.reveal.plans[0]) {
       this.reveal.plans[0].started = true;
@@ -742,6 +775,7 @@ class LogicPuzzleScene extends Scene {
     this.touch = null;
     this.tapPiece = null;
     this.press = null;
+    this.returnFx = null;
     if (this.mode === 'level') {
       this.best = Math.max(this.best, Math.min(logic.LEVEL_COUNT + 1, this.level + 1));
     } else {
@@ -777,6 +811,7 @@ class LogicPuzzleScene extends Scene {
   update(dt) {
     this.now = Date.now();
     if (this.bg) this.bg.update(dt || 16);
+    if (this.returnFx && Date.now() - this.returnFx.at >= this.returnFx.dur) this.returnFx = null;
     if (this.pickerOpen) {
       this.updatePicker();
       return;
@@ -800,6 +835,7 @@ class LogicPuzzleScene extends Scene {
     this.drawOptions(c);
     this.drawBoard(c);
     this.drawTray(c);
+    this.drawReturnFx(c);
     this.drawDrag(c);
     this.drawReveal(c);
     // 帮助 / 静音和其它游戏一样常驻（胜利遮罩只盖棋盘，不挡右下角）
@@ -1190,6 +1226,7 @@ class LogicPuzzleScene extends Scene {
     this.puzzle.pieces.forEach((p, i) => {
       const slot = this.traySlotRect(i);
       if (p.placed || (this.drag && this.drag.piece === p && this.drag.moved)
+        || (this.returnFx && this.returnFx.piece === p)
         || (this.reveal && this.reveal.hidden.has(p.id))) return;
       const w = p.w * this.trayUnit;
       const h = p.h * this.trayUnit;
@@ -1197,6 +1234,18 @@ class LogicPuzzleScene extends Scene {
         labelSize: Math.max(8, Math.min(13, Math.min(w, h) * 0.55)),
       });
     });
+  }
+
+  drawReturnFx(c) {
+    const fx = this.returnFx;
+    if (!fx) return;
+    const p = Math.max(0, Math.min(1, (Date.now() - fx.at) / fx.dur));
+    const e = 1 - Math.pow(1 - p, 3);
+    const x = fx.from.x + (fx.to.x - fx.from.x) * e;
+    const y = fx.from.y + (fx.to.y - fx.from.y) * e - Math.sin(p * Math.PI) * 10;
+    const w = fx.from.w + (fx.to.w - fx.from.w) * e;
+    const h = fx.from.h + (fx.to.h - fx.from.h) * e;
+    this.drawBlock(c, x, y, w, h, fx.piece.color, fx.piece.id, { alpha: 0.7 + 0.3 * e });
   }
 
   drawDrag(c) {

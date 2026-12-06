@@ -36,14 +36,56 @@ const PAD = 10;
 
 function rgba(arr) { return D.rgba(arr); }
 function mix(a, b, t) { return D.mix(a, b, t); }
+function hexRgb(hex) {
+  const h = String(hex).replace('#', '');
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 1];
+}
+function mixColor(a, b, t) {
+  return D.rgba(D.mix(hexRgb(a), hexRgb(b), clamp(t, 0, 1)));
+}
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function bestKey(n) { return `__easy_click_game__${n}`; }
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 
+const STICKER_LIGHT = {
+  ink: '#3F3548', muted: '#7C6D86', card: '#FFFDF7', cream: '#FFF6DF',
+  border: '#4E4259', shadow: '#D8C5B2', tape: 'rgba(255,255,255,0.62)',
+  sky: '#DFF4FF', pink: '#FFE2EC', lemon: '#FFF1B6', mint: '#DDF7E8', lilac: '#EDE3FF',
+  green: '#43B58B', coral: '#FF7E6B', gold: '#F5B94D', white: '#FFFFFF', bulbOff: '#E9E4F0',
+};
+const STICKER_DARK = {
+  ink: '#FFF7EA', muted: '#C8BADB', card: '#332D47', cream: '#29243A',
+  border: '#8C7DA6', shadow: '#171324', tape: 'rgba(255,255,255,0.10)',
+  sky: '#30475A', pink: '#594251', lemon: '#5B5336', mint: '#2F5043', lilac: '#453D5D',
+  green: '#72E0B0', coral: '#FF9B8C', gold: '#FFD36B', white: '#FFFFFF', bulbOff: '#3D364E',
+};
+function stickers() { return theme.dark ? STICKER_DARK : STICKER_LIGHT; }
+function stickerCard(c, x, y, w, h, r, fill, C, opts) {
+  const o = opts || {};
+  const off = o.shadow == null ? 4 : o.shadow;
+  if (off > 0) D.fillRoundRect(c, x + 1, y + off, w, h, r, C.shadow);
+  D.fillRoundRect(c, x, y, w, h, r, fill);
+  D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, o.border || 2.2);
+}
+function stickerSparkle(c, x, y, s, color) {
+  c.save();
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.2, s * 0.24);
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x - s, y); c.lineTo(x + s, y);
+  c.moveTo(x, y - s); c.lineTo(x, y + s);
+  c.stroke();
+  c.restore();
+}
+
+
 class ClickScene extends Scene {
   constructor(app) {
     super(app);
+    this.stickerHelp = true;
+    this.stickerChrome = true;
     this.usedUndo = false;
     this.usedGod = false;
     this.difficulty = clamp(+getRaw(DIFFICULTY_KEY, INIT_DIFFICULTY) || INIT_DIFFICULTY, MIN_DIFFICULTY, MAX_DIFFICULTY);
@@ -341,69 +383,112 @@ class ClickScene extends Scene {
   }
 
   drawScore(c) {
-    const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
-    const mid = this.cx + this.cw / 2;
-    D.divider(c, mid, this.scoreY + this.scoreH / 2, 24, T.border, 1);
-    D.text(c, t('click.bestScore'), this.cx + this.cw / 4, this.scoreY + 25, { size: 12, color: T.muted, align: 'center' });
-    D.text(c, this.best || '--', this.cx + this.cw / 4, this.scoreY + 48, { size: 22, weight: 'bold', color: T.text, align: 'center' });
-    D.text(c, t('click.availableClicks'), this.cx + this.cw * 3 / 4, this.scoreY + 25, { size: 12, color: T.muted, align: 'center' });
-    D.text(c, String(this.logic.maxClick - this.logic.clickCount), this.cx + this.cw * 3 / 4, this.scoreY + 48, { size: 22, weight: 'bold', color: T.text, align: 'center' });
+    const C = stickers();
+    stickerCard(c, this.cx, this.scoreY, this.cw, this.scoreH, 18, C.card, C, { shadow: 5, border: 2.4 });
+    c.save();
+    c.translate(this.cx + 30, this.scoreY + 1);
+    c.rotate(-0.14);
+    D.fillRoundRect(c, -24, -6, 48, 12, 3, C.tape);
+    c.restore();
+    stickerSparkle(c, this.cx + this.cw - 22, this.scoreY + 15, 5, C.gold);
+    const pad = 8;
+    const gap = 8;
+    const chipW = (this.cw - pad * 2 - gap) / 2;
+    const chipH = this.scoreH - 20;
+    const chips = [
+      [t('click.bestScore'), this.best || '--', C.lemon, C.ink],
+      [t('click.availableClicks'), String(this.logic.maxClick - this.logic.clickCount), C.sky, C.ink],
+    ];
+    chips.forEach(([label, value, fill, color], i) => {
+      const x = this.cx + pad + i * (chipW + gap);
+      const y = this.scoreY + 10;
+      D.fillRoundRect(c, x + 1, y + 3, chipW, chipH, 12, C.shadow);
+      D.fillRoundRect(c, x, y, chipW, chipH, 12, fill);
+      D.strokeRoundRect(c, x + 1, y + 1, chipW - 2, chipH - 2, 12, C.border, 1.8);
+      c.save();
+      c.globalAlpha = 0.55;
+      D.fillRoundRect(c, x + 7, y + 5, chipW - 14, 5, 3, C.white);
+      c.restore();
+      D.text(c, label, x + chipW / 2, y + 17, {
+        size: 10.5, weight: 'bold', color: C.ink, align: 'center',
+      });
+      D.text(c, String(value), x + chipW / 2, y + 35, {
+        size: 22, weight: 'bold', color, align: 'center',
+      });
+    });
   }
 
   drawOptions(c) {
-    const T = theme.tokens;
-    D.card(c, this.cx, this.optY, this.cw, this.optH, T);
+    const C = stickers();
+    stickerCard(c, this.cx, this.optY, this.cw, this.optH, 16, C.card, C, { shadow: 4, border: 2.2 });
     const y = this.optY;
     const x1 = this.cx + this.cw * 3 / 10;
     const x2 = this.cx + this.cw * (3 / 10 + 3.5 / 10);
-    D.divider(c, x1, y + this.optH / 2, 24, T.border, 1);
-    D.divider(c, x2, y + this.optH / 2, 24, T.border, 1);
+    const mid = y + this.optH / 2;
+    D.divider(c, x1, mid, 26, C.border, 1);
+    D.divider(c, x2, mid, 26, C.border, 1);
 
-    // 难度 - / 数字 / +
-    const minus = { x: this.cx + 16, y: y + this.optH / 2 - 14, w: 28, h: 28 };
+    // 难度 - / 数字 / +，数字本身也是一枚小贴纸
+    const minus = { x: this.cx + 16, y: mid - 14, w: 28, h: 28 };
     const plus = { x: x1 - 44, y: minus.y, w: 28, h: 28 };
+    const numX = (minus.x + 28 + plus.x) / 2;
+    D.text(c, String(this.difficulty), numX, mid, {
+      size: 18, weight: 'bold', color: C.ink, align: 'center',
+    });
+    D.fillRoundRect(c, numX - 9, mid + 12, 18, 3, 1.5, C.gold);
     this.drawMiniButton(c, minus, '-', this.difficulty > MIN_DIFFICULTY, () => this.changeDifficulty(-1));
     this.drawMiniButton(c, plus, '+', this.difficulty < MAX_DIFFICULTY, () => this.changeDifficulty(1));
-    D.text(c, String(this.difficulty), (minus.x + 28 + plus.x) / 2, y + this.optH / 2, {
-      size: 18, weight: 'bold', color: T.text, align: 'center',
-    });
 
     // 新游戏
     const startText = t('click.start');
-    const startW = Math.min(x2 - x1 - 12, actionLabel.width(c, startText, { size: 13 }));
+    const startW = Math.min(x2 - x1 - 12, actionLabel.width(c, startText, { size: 13 }) + 18);
     const startX = (x1 + x2) / 2 - startW / 2;
     const startY = y + (this.optH - 32) / 2;
-    this.drawPrimaryButton(c, startX, startY, startW, 32, startText, T.primary, true, () => this.newGame(), 'new', 'gamepad');
+    this.drawPrimaryButton(c, startX, startY, startW, 32, startText, C.lemon, true, () => this.newGame(), 'new', 'gamepad');
 
     // 上帝模式
     const godText = this.autoplaying ? t('click.godPause') : t('click.godMode');
     const godSegment = this.cx + this.cw - x2;
-    const godW = Math.min(godSegment - 12, actionLabel.width(c, godText, { size: 13 }));
+    const godW = Math.min(godSegment - 12, actionLabel.width(c, godText, { size: 13 }) + 18);
     const godX = (x2 + this.cx + this.cw) / 2 - godW / 2;
     const godY = y + (this.optH - 32) / 2;
     const godEnabled = this.autoplaying || this.logic.undoIndex === -1;
-    this.drawPrimaryButton(c, godX, godY, godW, 32, godText, godEnabled ? T.god : T.disabled, godEnabled, () => this.autoplay(), 'god', this.autoplaying ? 'pause' : 'bolt');
+    this.drawPrimaryButton(c, godX, godY, godW, 32, godText, godEnabled ? C.pink : C.card, godEnabled,
+      () => this.autoplay(), 'god', this.autoplaying ? 'pause' : 'bolt');
   }
 
   drawMiniButton(c, r, label, enabled, onTap) {
-    const T = theme.tokens;
-    D.fillRoundRect(c, r.x, r.y, r.w, r.h, 8, T.card);
-    D.strokeRoundRect(c, r.x, r.y, r.w, r.h, 8, T.border, 1);
+    const C = stickers();
+    D.fillRoundRect(c, r.x + 1, r.y + 3, r.w, r.h, 8, C.shadow);
+    D.fillRoundRect(c, r.x, r.y, r.w, r.h, 8, enabled ? C.lilac : C.card);
+    D.strokeRoundRect(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 8, C.border, 1.8);
+    c.save();
+    c.globalAlpha = enabled ? 1 : 0.35;
     D.text(c, label, r.x + r.w / 2, r.y + r.h / 2, {
-      size: 15, weight: 'bold', color: enabled ? T.text : T.border, align: 'center',
+      size: 15, weight: 'bold', color: C.ink, align: 'center',
     });
+    c.restore();
     if (enabled) this.addButton('diff-' + label, r.x - 8, r.y - 8, r.w + 16, r.h + 16, onTap);
   }
 
-  drawPrimaryButton(c, x, y, w, h, label, color, enabled, onTap, id, iconKey) {
-    D.fillRoundRect(c, x, y, w, h, 8, color);
-    actionLabel.draw(c, iconKey || 'gamepad', label, x + w / 2, y + h / 2, { size: 13, color: '#fff' });
+  drawPrimaryButton(c, x, y, w, h, label, fill, enabled, onTap, id, iconKey) {
+    const C = stickers();
+    D.fillRoundRect(c, x + 1, y + 4, w, h, 10, C.shadow);
+    D.fillRoundRect(c, x, y, w, h, 10, fill);
+    D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 10, C.border, 2);
+    c.save();
+    c.globalAlpha = enabled ? 0.55 : 0.2;
+    D.fillRoundRect(c, x + 8, y + 5, w - 16, 6, 3, C.white);
+    c.restore();
+    c.save();
+    c.globalAlpha = enabled ? 1 : 0.35;
+    actionLabel.draw(c, iconKey || 'gamepad', label, x + w / 2, y + h / 2, { size: 13, color: C.ink });
+    c.restore();
     if (enabled) this.addButton(id, x, y, w, h, onTap);
   }
 
   drawLegend(c) {
-    const T = theme.tokens;
+    const C = stickers();
     const line1Y = this.legendY + 17;
     const line2Y = this.legendY + 31;
     const items = [
@@ -421,17 +506,21 @@ class ClickScene extends Scene {
     items.forEach((item, i2) => {
       const off = item.level === 0;
       const half = item.level === 2;
-      const color = off ? T.lamp.bulbOff : half ? T.lamp.bulbHalf : T.lamp.bulbFull;
+      const color = off ? C.muted : half ? C.coral : C.gold;
       c.save();
-      c.shadowColor = off ? 'transparent' : rgba(half ? T.lamp.glowHalf : T.lamp.glowFull);
+      c.shadowColor = off ? 'transparent' : half ? C.coral : C.gold;
       c.shadowBlur = off ? 0 : half ? 6 : 8;
-      D.circle(c, x + 7, line1Y, 7, rgba(color));
+      D.circle(c, x + 7, line1Y, 7, color);
+      c.save();
+      c.globalAlpha = 0.55;
+      D.circle(c, x + 5, line1Y - 2, 2.2, C.white);
       c.restore();
-      D.text(c, item.label, x + 18, line1Y, { size: 11, color: T.muted, align: 'left' });
+      c.restore();
+      D.text(c, item.label, x + 18, line1Y, { size: 11, color: C.muted, align: 'left' });
       if (i2 === items.length - 1) lastLabelCx = x + 18 + D.measure(c, item.label, 11) / 2;
       x += widths[i2] + 4;
       if (i2 < items.length - 1) {
-        D.text(c, '→', x, line1Y, { size: 12, color: T.muted, align: 'center' });
+        D.text(c, '→', x, line1Y, { size: 12, color: C.muted, align: 'center' });
         x += arrowW + 2;
       }
     });
@@ -449,8 +538,8 @@ class ClickScene extends Scene {
     // 现在正好等于圆角终点，箭头从拐角处直接吊下来，尖端落在「灭」小圆上沿。
     const endY = Math.max(topY + cornerR, line1Y - 14);
     c.save();
-    c.strokeStyle = T.muted;                      // T.muted 是十六进制字符串，别再套 rgba()
-    c.fillStyle = T.muted;
+    c.strokeStyle = C.muted;
+    c.fillStyle = C.muted;
     c.lineWidth = 1.3;
     c.lineCap = 'round';
     c.lineJoin = 'round';
@@ -472,102 +561,168 @@ class ClickScene extends Scene {
     c.restore();
 
     // 第二行：点一下会同时切换自己和四周
-    D.text(c, t('click.lampHint2'), W / 2, line2Y, { size: 10, color: T.muted, align: 'center' });
+    D.text(c, t('click.lampHint2'), W / 2, line2Y, { size: 10, color: C.muted, align: 'center' });
   }
 
   drawBoard(c) {
-    const T = theme.tokens;
+    const C = stickers();
     const n = this.difficulty;
     const total = n * n;
+    D.fillRoundRect(c, this.boardX + 2, this.boardY + 5, this.boardW, this.boardH, 20, C.shadow);
+    D.fillRoundRect(c, this.boardX, this.boardY, this.boardW, this.boardH, 20, C.cream);
+    D.strokeRoundRect(c, this.boardX + 1, this.boardY + 1, this.boardW - 2, this.boardH - 2, 20, C.border, 2.8);
     for (let i = 0; i < total; i++) {
       const r = this.cellRect(i);
       this.drawLamp(c, r, this.display[i]);
       if (i >= this.revealCount) {
-        D.fillRoundRect(c, r.x, r.y, r.w, r.h, 8, T.cellMask);
+        D.fillRoundRect(c, r.x, r.y, r.w, r.h, 12, theme.dark ? 'rgba(41,36,58,0.92)' : 'rgba(255,246,223,0.92)');
+        D.strokeRoundRect(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 12, C.border, 1.6);
       }
       if (this.highlight && this.highlight[0] * n + this.highlight[1] === i) {
-        D.strokeRoundRect(c, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 7, T.primary, 3);
+        D.strokeRoundRect(c, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 11, C.coral, 3);
       }
       if (this.revealCount >= total && !this.autoplaying && this.logic.result === GAMING) {
         this.addButton('cell-' + i, r.x, r.y, r.w, r.h, () => this.clickCell(Math.floor(i / n), i % n));
       }
     }
     if (!this.resultVisible(250, 'click:' + this.logic.result)) return;
-    if (this.logic.result >= WIN) {
-      c.fillStyle = T.overlay;
-      share.resultPanel(c, this, this.boardY, this.boardH, { radius: 8, color: T.overlay, w: this.boardW });
-      D.text(c, `🎉🎉 ${t('click.tipWin')} 🎉🎉`, W / 2, this.boardY + this.boardH / 2 - 8, {
-        size: 18, weight: 'bold', color: T.win, align: 'center',
+    if (this.logic.result < WIN && this.logic.result !== LOSE) return;
+    const lost = this.logic.result === LOSE;
+    const rect = share.resultPanel(c, this, this.boardY, this.boardH, {
+      radius: 20, color: C.cream, w: this.boardW,
+    });
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, 20, C.border, 3);
+    c.save();
+    c.translate(rect.x + 34, rect.y + 2);
+    c.rotate(-0.12);
+    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
+    c.restore();
+    stickerSparkle(c, rect.x + 22, rect.y + 55, 4, lost ? C.coral : C.gold);
+    stickerSparkle(c, rect.x + rect.w - 20, cy + 28, 4, lost ? C.pink : C.sky);
+    const titleText = `${lost ? '👻' : '🎉'} ${lost ? t('click.tipLost') : t('click.tipWin')}`;
+    const tw = Math.min(rect.w - 28, D.measure(c, titleText, 18, 'bold') + 36);
+    const th = 34;
+    const tx = cx - tw / 2;
+    const ty = cy - 42;
+    D.fillRoundRect(c, tx + 1, ty + 3, tw, th, 12, C.shadow);
+    D.fillRoundRect(c, tx, ty, tw, th, 12, lost ? C.pink : C.lemon);
+    D.strokeRoundRect(c, tx + 1, ty + 1, tw - 2, th - 2, 12, C.border, 2);
+    c.save();
+    c.globalAlpha = 0.5;
+    D.fillRoundRect(c, tx + 8, ty + 4, tw - 16, 5, 3, C.white);
+    c.restore();
+    D.text(c, titleText, cx, ty + th / 2, {
+      size: 17, weight: 'bold', color: C.ink, align: 'center',
+    });
+    const chips = [
+      [t('click.bestScore'), this.best || '--'],
+      [t('click.availableClicks'), String(this.logic.maxClick - this.logic.clickCount)],
+    ];
+    const gap = 6;
+    const chipW = (rect.w - 24 - gap) / 2;
+    const chipY = cy - 1;
+    chips.forEach(([label, value], i) => {
+      const bx = rect.x + 12 + i * (chipW + gap);
+      D.fillRoundRect(c, bx + 1, chipY + 2, chipW, 29, 9, C.shadow);
+      D.fillRoundRect(c, bx, chipY, chipW, 29, 9, i === 0 ? C.lemon : C.sky);
+      D.strokeRoundRect(c, bx + 1, chipY + 1, chipW - 2, 27, 9, C.border, 1.5);
+      D.text(c, label, bx + chipW / 2, chipY + 9, {
+        size: 9.5, weight: 'bold', color: C.muted, align: 'center',
       });
-      if (this.logic.result === NB) {
-        D.text(c, t('click.newBest'), W / 2, this.boardY + this.boardH / 2 + 20, {
-          size: 14, color: T.win, align: 'center',
-        });
-      }
-    } else if (this.logic.result === LOSE) {
-      share.resultPanel(c, this, this.boardY, this.boardH, { radius: 8, color: T.overlay, w: this.boardW });
-      D.text(c, `👻👻 ${t('click.tipLost')} 👻👻`, W / 2, this.boardY + this.boardH / 2, {
-        size: 18, weight: 'bold', color: T.lose, align: 'center',
+      D.text(c, String(value), bx + chipW / 2, chipY + 20, {
+        size: 14, weight: 'bold', color: C.ink, align: 'center',
+      });
+    });
+    const isNewBest = this.logic.result === NB;
+    if (isNewBest) {
+      const bw = Math.min(rect.w - 42, 138);
+      const bx = cx - bw / 2;
+      const by = cy + 28;
+      D.fillRoundRect(c, bx + 1, by + 2, bw, 20, 7, C.shadow);
+      D.fillRoundRect(c, bx, by, bw, 20, 7, C.gold);
+      D.strokeRoundRect(c, bx + 1, by + 1, bw - 2, 18, 7, C.border, 1.5);
+      D.text(c, t('click.newBest'), cx, by + 10, {
+        size: 10.5, weight: 'bold', color: C.ink, align: 'center',
       });
     }
+    const label = t('click.start');
+    const bw = Math.min(rect.w - 24, Math.max(104, actionLabel.width(c, label, { size: 13 }) + 32));
+    const bx = cx - bw / 2;
+    const by = cy + (isNewBest ? 53 : 37);
+    D.fillRoundRect(c, bx + 1, by + 4, bw, 32, 10, C.shadow);
+    D.fillRoundRect(c, bx, by, bw, 32, 10, lost ? C.pink : C.lemon);
+    D.strokeRoundRect(c, bx + 1, by + 1, bw - 2, 30, 10, C.border, 2);
+    c.save();
+    c.globalAlpha = 0.55;
+    D.fillRoundRect(c, bx + 8, by + 5, bw - 16, 6, 3, C.white);
+    c.restore();
+    actionLabel.draw(c, 'gamepad', label, cx, by + 16, { size: 13, color: C.ink });
+    this.addButton('click-replay', bx, by, bw, 32, () => { this.newGame(); });
   }
 
   drawLamp(c, r, level) {
-    const T = theme.tokens;
-    const off = T.lamp.housingOff;
-    const half = T.lamp.housingHalf;
-    const on = T.lamp.housingOn;
-    const housing = level <= 1 ? mix(off, on, clamp(level, 0, 1)) : mix(on, half, clamp(level - 1, 0, 1));
-    const bulbOff = T.lamp.bulbOff;
-    const bulbFull = T.lamp.bulbFull;
-    const bulbHalf = T.lamp.bulbHalf;
-    const bulb = level <= 1 ? mix(bulbOff, bulbFull, clamp(level, 0, 1)) : mix(bulbFull, bulbHalf, clamp(level - 1, 0, 1));
-    const glow = level <= 1 ? mix(T.lamp.glowHalf, T.lamp.glowFull, level) : mix(T.lamp.glowFull, T.lamp.glowHalf, level - 1);
-    const rim = level <= 1 ? mix([0, 0, 0, 0], T.lamp.rimOn, level) : mix(T.lamp.rimOn, T.lamp.rimHalf, level - 1);
-
+    const C = stickers();
+    const housing = level <= 1
+      ? mixColor(C.card, C.lemon, clamp(level, 0, 1))
+      : mixColor(C.lemon, C.pink, clamp(level - 1, 0, 1));
+    const bulbOff = C.bulbOff;
+    const bulb = level <= 1
+      ? mixColor(bulbOff, C.gold, clamp(level, 0, 1))
+      : mixColor(C.gold, C.coral, clamp(level - 1, 0, 1));
+    const glow = level <= 1
+      ? mixColor(C.lilac, C.gold, clamp(level, 0, 1))
+      : mixColor(C.gold, C.coral, clamp(level - 1, 0, 1));
+    D.fillRoundRect(c, r.x + 1, r.y + 3, r.w, r.h, 12, C.shadow);
+    D.fillRoundRect(c, r.x, r.y, r.w, r.h, 12, housing);
+    D.strokeRoundRect(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 12, C.border, 1.8);
     c.save();
-    c.shadowColor = rgba(glow);
-    c.shadowBlur = level * 10;
-    D.fillRoundRect(c, r.x, r.y, r.w, r.h, 8, rgba(housing));
+    c.globalAlpha = 0.5;
+    D.fillRoundRect(c, r.x + 7, r.y + 6, r.w - 14, 5, 3, C.white);
     c.restore();
-    D.strokeRoundRect(c, r.x, r.y, r.w, r.h, 8, rgba(rim), 1);
-
-    const inset = r.w * 0.22;
+    const inset = r.w * 0.21;
     const bx = r.x + inset;
     const by = r.y + inset;
     const bw = r.w - inset * 2;
     c.save();
-    c.shadowColor = rgba(glow);
-    c.shadowBlur = level * 16;
-    D.circle(c, bx + bw / 2, by + bw / 2, bw / 2, rgba(bulb));
+    c.shadowColor = glow;
+    c.shadowBlur = level * 11;
+    D.circle(c, bx + bw / 2, by + bw / 2, bw / 2, C.white);
+    c.fillStyle = bulb;
+    c.beginPath();
+    c.arc(bx + bw / 2, by + bw / 2, bw / 2 - 2.2, 0, Math.PI * 2);
+    c.fill();
     c.restore();
+    D.circle(c, bx + bw * 0.34, by + bw * 0.30, Math.max(1.5, bw * 0.08), 'rgba(255,255,255,0.78)');
   }
 
   drawUndo(c) {
-    const T = theme.tokens;
+    const C = stickers();
     const h = this.undoH;
-    D.card(c, this.undoX, this.undoY, this.undoW, h, T);
+    stickerCard(c, this.undoX, this.undoY, this.undoW, h, 14, C.card, C, { shadow: 4, border: 2 });
     const half = this.undoW / 2;
-    D.divider(c, this.undoX + half, this.undoY + h / 2, 24, T.border, 1);
     const canUndo = this.logic.undoIndex >= 0 && this.logic.result === GAMING && !this.autoplaying;
     const canRedo = this.logic.undoIndex < this.logic.userOpts.length - 1 && this.logic.result === GAMING && !this.autoplaying;
-    this.drawUndoButton(c, this.undoX, this.undoY, half, h, 'undo', '↶', t('click.undo'), canUndo, () => this.undo());
-    this.drawUndoButton(c, this.undoX + half, this.undoY, half, h, 'redo', '↷', t('click.redo'), canRedo, () => this.redo());
+    this.drawUndoButton(c, this.undoX + 3, this.undoY + 5, half - 6, h - 10, 'undo', '↶', t('click.undo'), canUndo, C.sky, () => this.undo());
+    this.drawUndoButton(c, this.undoX + half + 3, this.undoY + 5, half - 6, h - 10, 'redo', '↷', t('click.redo'), canRedo, C.pink, () => this.redo());
   }
 
-  drawUndoButton(c, x, y, w, h, iconKey, fallbackIcon, label, enabled, onTap) {
-    const T = theme.tokens;
+  drawUndoButton(c, x, y, w, h, iconKey, fallbackIcon, label, enabled, fill, onTap) {
+    const C = stickers();
     const cy = y + h / 2;
+    D.fillRoundRect(c, x, y, w, h, 9, enabled ? fill : C.card);
+    if (enabled) D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 9, C.border, 1.5);
     const labelW = D.measure(c, label, 12.5, 'bold');
     const groupW = 18 + 6 + labelW;
     const start = x + (w - groupW) / 2;
     c.save();
-    c.globalAlpha = enabled ? 1 : 0.4;
-    if (!icons.draw(c, iconKey, start + 9, cy, 18, T.text)) {
-      D.text(c, fallbackIcon, start + 9, cy, { size: 18, weight: 'bold', color: T.text, align: 'center' });
+    c.globalAlpha = enabled ? 1 : 0.35;
+    if (!icons.draw(c, iconKey, start + 9, cy, 18, C.ink)) {
+      D.text(c, fallbackIcon, start + 9, cy, { size: 18, weight: 'bold', color: C.ink, align: 'center' });
     }
     D.text(c, label, start + 18 + 6 + labelW / 2, cy, {
-      size: 12.5, weight: 'bold', color: T.text, align: 'center',
+      size: 12.5, weight: 'bold', color: C.ink, align: 'center',
     });
     c.restore();
     if (enabled) this.addButton('undo-' + label, x, y, w, h, onTap);

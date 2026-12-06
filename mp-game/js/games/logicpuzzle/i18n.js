@@ -26,7 +26,7 @@ module.exports = {
     next: '下一关',
     replay: '重玩本关',
     picked: '已拿起',
-    helpMsg: '## 怎么玩\n- 拖动托盘拼块；长按棋盘拼块也可拖动\n- 单击棋盘拼块原地旋转，空间不足会晃动\n- 棋盘拼块拖到候选区才收回，其它位置回原位\n- 填满 8×8 过关；查看答案也给重玩 / 下一关\n- 随机模式可选关或随机，只记连胜\n- 随机胜利：重玩 / 选关 / 随机\n- 固定块不能移动，共 88 关',
+    helpMsg: '## 怎么玩\n- 拖动托盘拼块；长按棋盘拼块也可拖动\n- 单击棋盘拼块原地旋转，空间不足会晃动\n- 棋盘拼块拖出棋盘松手即回候选区，棋盘内放不下会回原位\n- 填满 8×8 过关；查看答案也给重玩 / 下一关\n- 随机模式可选关或随机，只记连胜\n- 随机胜利：重玩 / 选关 / 随机\n- 固定块不能移动，共 88 关',
   },
   en: {
     gameTitle: 'Logic Puzzle',
@@ -54,6 +54,6 @@ module.exports = {
     next: 'Next',
     replay: 'Replay',
     picked: 'Picked up',
-    helpMsg: '## How to play\n- Drag tray blocks; long-press placed to drag\n- Tap tray/placed to rotate in place\n- Drag placed to tray to return\n- Fill 64; answer shows Replay/Next\n- Random: pick/random; streaks only\n- Random win: replay/pick/random\n- Fixed blocks; 88 total',
+    helpMsg: '## How to play\n- Drag tray blocks; long-press placed to drag\n- Tap either to rotate in place\n- Drag placed out of board to return\n- Fill 64; answer shows Replay/Next\n- Random: pick/random; streaks only\n- Random win: replay/pick/random\n- Fixed blocks; 88 total',
   },
 };

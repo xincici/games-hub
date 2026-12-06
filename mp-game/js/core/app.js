@@ -11,6 +11,7 @@ const D = require('./draw');
 const icons = require('./icons');
 const { t } = require('./i18n');
 const fabKit = require('./fab');
+const sticker = require('./sticker');
 const i18n = require('./i18n');
 const share = require('./share');
 
@@ -453,13 +454,21 @@ class App {
     // 常驻：任何界面 / 弹窗打开时都在，且画在最上层（最后注册命中区）
     const rect = { x: 16, y: H - SAFE_BOTTOM - 16 - size, w: size, h: size };
     const app = this;
-    fabKit.draw(scene, c, rect, {
-      id: 'fab-share',
-      kind: 'share',
-      icon: false,
-      onTap: () => share.openPreview(scene, app.sceneId, { live: true, extra: app.shareExtras() }),
-    });
-    share.drawShareIcon(c, rect.x + size / 2, rect.y + size / 2, 19, fabKit.ROSE);
+    const open = () => share.openPreview(scene, app.sceneId, { live: true, extra: app.shareExtras() });
+    const C = sticker.colors();
+    const cx = rect.x + size / 2;
+    const cy = rect.y + size / 2;
+    D.circle(c, cx + 1, cy + 3, size / 2, C.shadow);
+    D.circle(c, cx, cy, size / 2, C.pink);
+    c.save();
+    c.strokeStyle = C.border;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(cx, cy, size / 2 - 1, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+    share.drawShareIcon(c, cx, cy, 19, C.ink);
+    scene.addButton('fab-share', rect.x, rect.y, rect.w, rect.h, open);
   }
 
   ensureSnapshot() {
@@ -539,16 +548,41 @@ class App {
   drawHomeLabel(c, scene, addButton) {
     const r = scene && scene.homeRect;
     if (!r) return;
-    const T = theme.tokens;
+    const C = sticker.colors();
     const label = t('backHome');
     const size = 11;
     const lw = D.measure(c, label, size, 'bold');
-    // 文字紧挨图标可视边缘；homeRect 本身比 24px 图标宽，向右收 5px。
-    D.text(c, label, r.x + r.w - 5, r.y + r.h / 2, {
-      size, weight: 'bold', color: T.muted, align: 'left',
+    // 图标 + 「首页」在同一个贴纸胶囊里，不再只圈住图标。
+    const pillX = r.x - 2;
+    const pillW = 44 + lw;
+    const pillH = Math.max(34, r.h - 4);
+    const pillY = r.y + r.h / 2 - pillH / 2;
+    const iconCx = r.x + r.w / 2;
+    const iconCy = r.y + r.h / 2;
+    D.fillRoundRect(c, pillX + 1, pillY + 3, pillW, pillH, pillH / 2, C.shadow);
+    D.fillRoundRect(c, pillX, pillY, pillW, pillH, pillH / 2, C.lemon);
+    D.strokeRoundRect(c, pillX + 1, pillY + 1, pillW - 2, pillH - 2, pillH / 2, C.border, 2);
+    if (!icons.draw(c, 'home', iconCx, iconCy, 24, C.ink)) {
+      c.save();
+      c.strokeStyle = C.ink;
+      c.lineWidth = 1.8;
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(iconCx - 10, iconCy);
+      c.lineTo(iconCx, iconCy - 9);
+      c.lineTo(iconCx + 10, iconCy);
+      c.moveTo(iconCx - 7, iconCy);
+      c.lineTo(iconCx - 7, iconCy + 9);
+      c.lineTo(iconCx + 7, iconCy + 9);
+      c.lineTo(iconCx + 7, iconCy);
+      c.stroke();
+      c.restore();
+    }
+    D.text(c, label, r.x + r.w - 5, iconCy, {
+      size, weight: 'bold', color: C.ink, align: 'left',
     });
     if (addButton) {
-      scene.addButton('app-home', r.x - 2, r.y, r.w + lw + 2, r.h, () => this.goHome());
+      scene.addButton('app-home', pillX, pillY, pillW, pillH, () => this.goHome());
     }
   }
 

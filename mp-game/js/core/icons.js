@@ -2,6 +2,8 @@
 // Mini games have no CSS/DOM, so we don't use `i-carbon-*` classes; we load
 // the generated TTF once and draw private-use glyphs with fillText.
 const CODES = require('./icon-glyphs');
+const D = require('./draw');
+const stickerPalette = require('./sticker-palette');
 
 let family = null;
 let initialized = false;

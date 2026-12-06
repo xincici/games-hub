@@ -22,6 +22,38 @@ const SEG_SLIDE_MS = 320;
 const HEADER = require('../../core/header');
 const textsize = require('../../core/textsize');
 
+const STICKER_LIGHT = {
+  ink: '#3F3548', muted: '#7C6D86', card: '#FFFDF7', cream: '#FFF6DF',
+  border: '#4E4259', shadow: '#D8C5B2', tape: 'rgba(255,255,255,0.62)',
+  sky: '#DFF4FF', pink: '#FFE2EC', lemon: '#FFF1B6', mint: '#DDF7E8', lilac: '#EDE3FF',
+  green: '#43B58B', coral: '#FF7E6B', gold: '#F5B94D', white: '#FFFFFF',
+};
+const STICKER_DARK = {
+  ink: '#FFF7EA', muted: '#C8BADB', card: '#332D47', cream: '#29243A',
+  border: '#8C7DA6', shadow: '#171324', tape: 'rgba(255,255,255,0.10)',
+  sky: '#30475A', pink: '#594251', lemon: '#5B5336', mint: '#2F5043', lilac: '#453D5D',
+  green: '#72E0B0', coral: '#FF9B8C', gold: '#FFD36B', white: '#FFFFFF',
+};
+function stickers() { return theme.dark ? STICKER_DARK : STICKER_LIGHT; }
+function stickerCard(c, x, y, w, h, r, fill, C, opts) {
+  const o = opts || {};
+  const off = o.shadow == null ? 4 : o.shadow;
+  if (off > 0) D.fillRoundRect(c, x + 1, y + off, w, h, r, C.shadow);
+  D.fillRoundRect(c, x, y, w, h, r, fill);
+  D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, o.border || 2.2);
+}
+function stickerSparkle(c, x, y, s, color) {
+  c.save();
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.2, s * 0.24);
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x - s, y); c.lineTo(x + s, y);
+  c.moveTo(x, y - s); c.lineTo(x, y + s);
+  c.stroke();
+  c.restore();
+}
+
 const ORDER_KEY = '__games_hub__home_order';
 let homeIntroPlayed = false;
 function entryHash(str) {
@@ -50,6 +82,7 @@ if (!coreI18n.__homeRegistered) {
 class HomeScene extends Scene {
   constructor(app) {
     super(app);
+    this.stickerChrome = true;
     this.bg = new ParticleField();
     tiles.preload();
     this.settingsOpen = false;
@@ -232,14 +265,16 @@ class HomeScene extends Scene {
     this.bg.draw(c, theme.dark);
     // 首页本体始终先画：面板圆形展开时要能逐渐盖住它，而不是先整屏清空。
     if (!this.panelCovered()) {
+      const C = stickers();
       const pad = 16;
-      // 标题与右侧统计不受「全局文字大小」影响：字号固定 17 / 9.5，
-      // 否则调大字号会把两者挤在一起（fixed 跳过 textsize.scale）
-      D.text(c, t('home.homeTitle'), pad, this.mastheadY, {
-        size: 17, weight: 'bold', color: T.text, fixed: true,
+      const title = t('home.homeTitle');
+      const titleW = D.measure(c, title, 17, 'bold', undefined, true);
+      D.text(c, title, pad, this.mastheadY, {
+        size: 17, weight: 'bold', color: C.ink, fixed: true,
       });
+      D.fillRoundRect(c, pad, this.mastheadY + 11, Math.min(72, titleW * 0.52), 4, 2, C.gold);
+      stickerSparkle(c, Math.min(pad + titleW + 8, W - 96), this.mastheadY - 2, 4, C.coral);
       if (!this.panelActive()) {
-        const titleW = D.measure(c, t('home.homeTitle'), 17, 'bold', undefined, true);
         this.addButton('home-title-egg', pad - 6, this.mastheadY - 14, Math.min(titleW + 12, W * 0.56), 28,
           () => this.tapSecretTitle());
       }
@@ -249,16 +284,18 @@ class HomeScene extends Scene {
       const stat = t('home.playCount').replace('{a}', String(played)).replace('{b}', String(this.hexes.length))
         + (streak > 0 ? '  ·  ' + t('home.heroStat').replace('{a}', String(streak))
           .replace('{b}', String(daily.completedTotal())) : '');
-      D.text(c, stat, W - pad, this.mastheadY, {
-        size: 9.5, weight: 'bold', color: T.muted, align: 'right', fixed: true,
+      const statW = D.measure(c, stat, 9.5, 'bold', undefined, true) + 16;
+      const sx = W - pad - statW;
+      stickerCard(c, sx, this.mastheadY - 10, statW, 21, 10, C.card, C, { shadow: 1.5, border: 1.2 });
+      D.text(c, stat, W - pad - 8, this.mastheadY, {
+        size: 9.5, weight: 'bold', color: C.muted, align: 'right', fixed: true,
       });
       c.save();
-      c.strokeStyle = theme.dark ? 'rgba(255,255,255,0.1)' : 'rgba(44,62,80,0.12)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(pad, Math.round(this.mastheadY) + 12.5);
-      c.lineTo(W - pad, Math.round(this.mastheadY) + 12.5);
-      c.stroke();
+      c.fillStyle = C.border;
+      c.globalAlpha = 0.4;
+      for (let dx = pad + 2; dx < W - pad; dx += 9) {
+        D.circle(c, dx, Math.round(this.mastheadY) + 14, 1.1, C.border);
+      }
       c.restore();
       // 面板动画期间仍然画首页内容，但不注册首页按钮，避免点到盖在下面的格子。
       this.drawHero(c);
@@ -535,9 +572,9 @@ class HomeScene extends Scene {
   // 目录式单元格：序号 + 图标 + 名称 + 分类色条（不画卡片底，靠发丝分割线分区）
   drawTile(c, item, cx, cy, ghost, scale) {
     const T = theme.tokens;
+    const C = stickers();
     const anim = ghost ? null : this.entryAnim(item.id);
     if (anim && anim.skip) {
-      // 入场延迟期间虽然透明，格子仍然可点；面板动画期间不能穿透。
       if (!this.panelActive()) {
         this.addButton(item.id + '-game', item.x, item.y, item.w, item.h, () => {
           if (this.suppressOpen) { this.suppressOpen = false; return; }
@@ -547,12 +584,22 @@ class HomeScene extends Scene {
       return;
     }
     const accents = {
-      logic: '#23804e', number: '#2c6aad', memory: '#7550ad',
-      action: '#bd5420', card: '#8f6419',
+      logic: C.green, number: '#3B78B8', memory: '#8064C7',
+      action: C.coral, card: '#B7802A',
+    };
+    const fills = {
+      logic: C.sky, number: C.lemon, memory: C.pink,
+      action: C.mint, card: C.lilac,
     };
     const accent = accents[item.accent] || accents.logic;
+    const fill = ghost ? C.cream : (fills[item.accent] || fills.logic);
     const w = item.w;
     const h = item.h;
+    const k = scale || 1;
+    const cw = w - 8;
+    const ch = h - 8;
+    const baseX = cx - cw / 2;
+    const baseY = cy - ch / 2;
     c.save();
     if (anim) {
       c.globalAlpha = anim.alpha;
@@ -561,30 +608,30 @@ class HomeScene extends Scene {
       c.translate(-cx, -cy);
     }
     if (ghost) {
-      // 拖动时浮起：只在这时给一点阴影，平时保持平面
       c.save();
       c.globalAlpha = 0.96;
       c.shadowColor = 'rgba(0,0,0,0.18)';
       c.shadowBlur = 20;
       c.shadowOffsetY = 8;
-      D.roundRect(c, cx - w / 2, cy - h / 2, w, h, 12);
-      c.fillStyle = T.card;
+      D.roundRect(c, baseX, baseY, cw, ch, 12);
+      c.fillStyle = fill;
       c.fill();
       c.restore();
-      D.strokeRoundRect(c, cx - w / 2, cy - h / 2, w, h, 12, T.border, 1);
+    } else {
+      D.fillRoundRect(c, baseX + 1, baseY + 3, cw, ch, 12, C.shadow);
+      D.fillRoundRect(c, baseX, baseY, cw, ch, 12, fill);
     }
-    const baseX = cx - w / 2;
-    const baseY = cy - h / 2;
-    const k = scale || 1;
-    // 序号（左上角，等宽感的极小字）
-    D.text(c, (item.index < 10 ? '0' : '') + item.index, baseX + 8, baseY + 13, {
-      size: 8.5, weight: 'bold', color: theme.dark ? 'rgba(255,255,255,0.28)' : 'rgba(44,62,80,0.3)',
+    D.strokeRoundRect(c, baseX + 1, baseY + 1, cw - 2, ch - 2, 12, C.border, 1.8);
+    c.save();
+    c.globalAlpha = ghost ? 0.2 : 0.5;
+    D.fillRoundRect(c, baseX + 7, baseY + 5, cw - 14, 5, 3, C.white);
+    c.restore();
+    D.text(c, (item.index < 10 ? '0' : '') + item.index, baseX + 7, baseY + 13, {
+      size: 8.5, weight: 'bold', color: C.muted,
     });
-    // 图标：分类色，不套色块
-    // web 版给「数字类」图标额外放大（2048: 1.2、Threes: 1.5），小程序也照这个比例
     const ICON_SCALE = { g2048: 1.2, three: 1.5 };
-    const iconSize = Math.min(27 * k * (ICON_SCALE[item.id] || 1), w * 0.5);
-    const iy = baseY + h * 0.44;
+    const iconSize = Math.min(27 * k * (ICON_SCALE[item.id] || 1), cw * 0.5);
+    const iy = baseY + ch * 0.43;
     const glyphs = {
       click: 'idea', match: 'bulb', point24: 'calculator', guess: 'counter',
       detective: 'incognito', hunter: 'target', master: 'layers',
@@ -603,20 +650,24 @@ class HomeScene extends Scene {
       ttt: '#', poker: '🃏', solo: '🀄',
       combo: '⚗', tangram: '🧩', quesheng: '🀄', legend: '🀄', gambler: '🀄',
     };
-    if (!icons.draw(c, glyphs[item.kind], cx, iy, iconSize, accent)) {
-      D.text(c, fallbacks[item.kind], cx, iy, {
-        size: fallbacks[item.kind] === '1A2B' ? 10 : Math.round(iconSize * 0.74),
+    if (!icons.draw(c, glyphs[item.kind], baseX + cw / 2, iy, iconSize, accent)) {
+      let fallbackSize = Math.round(iconSize * 0.74);
+      if (fallbacks[item.kind] === '1A2B') fallbackSize = 10;
+      if (item.id === 'g2048') fallbackSize = Math.min(15, cw * 0.28);
+      if (item.id === 'three') fallbackSize = Math.min(22, cw * 0.44);
+      D.text(c, fallbacks[item.kind], baseX + cw / 2, iy, {
+        size: fallbackSize,
         weight: 'bold', color: accent, align: 'center',
         family: '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif',
       });
     }
-    // 名称
-    let nameSize = w < 62 ? 9.5 : 10.5;
-    while (nameSize > 6.5 && D.measure(c, item.title, nameSize, 'bold') > w - 8) nameSize -= 0.5;
-    D.text(c, item.title, cx, baseY + h * 0.75, { size: nameSize, weight: 'bold', color: T.text, align: 'center' });
-    // 分类色条：一小段，像目录里的分类标记
-    const barW = Math.min(16, w * 0.3);
-    D.fillRoundRect(c, cx - barW / 2, baseY + h * 0.75 + 7.5, barW, 2, 1, accent);
+    let nameSize = cw < 58 ? 9.5 : 10.5;
+    while (nameSize > 6.5 && D.measure(c, item.title, nameSize, 'bold') > cw - 8) nameSize -= 0.5;
+    D.text(c, item.title, baseX + cw / 2, baseY + ch * 0.76, {
+      size: nameSize, weight: 'bold', color: C.ink, align: 'center',
+    });
+    const barW = Math.min(16, cw * 0.3);
+    D.fillRoundRect(c, baseX + cw / 2 - barW / 2, baseY + ch * 0.76 + 7.5, barW, 2, 1, accent);
     c.restore();
     if (ghost || this.panelActive()) return;
     this.addButton(item.id + '-game', item.x, item.y, item.w, item.h, () => {
@@ -627,62 +678,48 @@ class HomeScene extends Scene {
 
   // 每日挑战卡（页眉下方）：今天玩什么 + 连签进度，一眼看到、一点直达
   drawHero(c) {
-    const T = theme.tokens;
+    const C = stickers();
     const r = this.heroRect;
-    const dark = theme.dark;
-    // todayTask() 已经带回 desc / done，别再自己 descOf(task)（那不是 POOL 里的任务对象）
     const task = daily.todayTask ? daily.todayTask() : null;
     const done = task ? !!task.done : !daily.hasNew();
-    const accent = T.primary;
+    stickerCard(c, r.x, r.y, r.w, r.h, 16, C.card, C, { shadow: 4, border: 2.2 });
     c.save();
-    D.roundRect(c, r.x, r.y, r.w, r.h, 14);
-    c.fillStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(35,128,78,0.05)';
-    c.fill();
-    D.strokeRoundRect(c, r.x, r.y, r.w, r.h, 14, dark ? 'rgba(255,255,255,0.12)' : 'rgba(35,128,78,0.16)', 1);
+    c.translate(r.x + 34, r.y + 2);
+    c.rotate(-0.13);
+    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
     c.restore();
-    // 左侧一条 3px 分类色，取代整块底色
-    D.fillRoundRect(c, r.x, r.y + 12, 3, r.h - 24, 1.5, accent);
-    const iconCx = r.x + 34;
+    const iconCx = r.x + 32;
     const iconCy = r.y + r.h / 2;
-    // mdi:calendar-month-outline；字体里取不到时才退回手绘日历
-    if (!icons.draw(c, 'calendar', iconCx, iconCy, 20, accent)) {
-      this.drawCalendarGlyph(c, iconCx, iconCy, 20, accent);
+    D.fillRoundRect(c, iconCx - 16, iconCy - 16 + 2, 32, 32, 11, C.shadow);
+    D.fillRoundRect(c, iconCx - 16, iconCy - 16, 32, 32, 11, C.sky);
+    D.strokeRoundRect(c, iconCx - 15, iconCy - 15, 30, 30, 11, C.border, 1.8);
+    if (!icons.draw(c, 'calendar', iconCx, iconCy, 19, C.ink)) {
+      this.drawCalendarGlyph(c, iconCx, iconCy, 19, C.ink);
     }
-    const textX = r.x + 58;
-    const pillW = 58;
+    const textX = r.x + 56;
+    const pillW = 60;
     const pillH = 24;
     const pillX = r.x + r.w - 12 - pillW;
     const textW = pillX - textX - 10;
     D.text(c, t('dailyTitle'), textX, r.y + r.h * 0.36, {
-      size: 13.5, weight: 'bold', color: T.text,
+      size: 13.5, weight: 'bold', color: C.ink,
     });
     const desc = task && task.desc ? task.desc : '';
     let size = 10.5;
-    const maxW = textW;
     let shown = desc;
-    if (shown && D.measure(c, shown, size, 'bold') > maxW) {
-      // 只留一行：超长就从尾部截断加省略号
-      while (shown.length > 4 && D.measure(c, shown + '…', size) > maxW) shown = shown.slice(0, -1);
+    if (shown && D.measure(c, shown, size, 'bold') > textW) {
+      while (shown.length > 4 && D.measure(c, shown + '…', size) > textW) shown = shown.slice(0, -1);
       shown += '…';
     }
-    D.text(c, shown, textX, r.y + r.h * 0.68, { size, color: T.muted });
-    // 右侧药丸：细描边 + 同色文字（比实心大绿块更克制），已完成转灰
-    const pillColor = done ? T.muted : accent;
-    c.save();
-    D.roundRect(c, pillX, iconCy - pillH / 2, pillW, pillH, pillH / 2);
-    c.strokeStyle = done
-      ? (dark ? 'rgba(255,255,255,0.18)' : 'rgba(44,62,80,0.18)')
-      : (dark ? 'rgba(84,190,130,0.55)' : 'rgba(35,128,78,0.45)');
-    c.lineWidth = 1;
-    c.stroke();
-    c.restore();
+    D.text(c, shown, textX, r.y + r.h * 0.68, { size, color: C.muted });
+    D.fillRoundRect(c, pillX + 1, iconCy - pillH / 2 + 3, pillW, pillH, pillH / 2, C.shadow);
+    D.fillRoundRect(c, pillX, iconCy - pillH / 2, pillW, pillH, pillH / 2, done ? C.mint : C.lemon);
+    D.strokeRoundRect(c, pillX + 1, iconCy - pillH / 2 + 1, pillW - 2, pillH - 2, pillH / 2, C.border, 1.8);
     D.text(c, done ? t('home.heroDone') : t('home.heroGo'), pillX + pillW / 2, iconCy, {
-      size: 11, weight: 'bold', color: pillColor, align: 'center',
+      size: 11, weight: 'bold', color: C.ink, align: 'center',
     });
     if (this.panelActive()) return;
-    // 卡片本体：进每日挑战面板（先注册，药丸后注册 → 命中时药丸优先）
     this.addButton('home-hero', r.x, r.y, r.w, r.h, () => this.openDaily());
-    // 右侧药丸：未完成且任务绑定了具体游戏 → 直接进那个游戏；已完成 / 任意游戏 → 还是开面板
     const taskGame = task && task.game && task.game !== '*' ? task.game : null;
     this.addButton('home-hero-go', pillX, iconCy - pillH / 2, pillW, pillH, () => {
       if (!done && taskGame) {
@@ -694,29 +731,7 @@ class HomeScene extends Scene {
   }
 
   // 发丝分割线：把 5×5 网格画成一张表，而不是 25 张浮在空中的卡
-  drawGridRules(c) {
-    const T = theme.tokens;
-    const g = this.grid;
-    const line = theme.dark ? 'rgba(255,255,255,0.09)' : 'rgba(44,62,80,0.12)';
-    c.save();
-    c.strokeStyle = line;
-    c.lineWidth = 1;
-    for (let i = 1; i < g.cols; i += 1) {
-      const x = Math.round(g.x + i * g.cellW) + 0.5;
-      c.beginPath();
-      c.moveTo(x, g.y + 6);
-      c.lineTo(x, g.y + g.h - 6);
-      c.stroke();
-    }
-    for (let j = 1; j < g.rows; j += 1) {
-      const y = Math.round(g.y + j * g.cellH) + 0.5;
-      c.beginPath();
-      c.moveTo(g.x + 6, y);
-      c.lineTo(g.x + g.w - 6, y);
-      c.stroke();
-    }
-    c.restore();
-  }
+  drawGridRules(c) { /* 贴纸卡片之间留白即可，不再画目录分割线。 */ }
 
   getGameOrigin(id) {
     const item = this.hexes.find(h => h.id === id);
@@ -836,44 +851,51 @@ class HomeScene extends Scene {
     return false;
   }
 
-  drawAchvButton(c) {
-    const T = theme.tokens;
-    const r = this.achvRect;
+  drawStickerFab(c, r, fill, iconKey, fallback, id, onTap, opts) {
+    const C = stickers();
+    const o = opts || {};
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
-    const unlocked = achv.unlockedCount();
-    const total = Math.max(1, achv.totalCount());
+    D.circle(c, cx + 1, cy + 3, r.w / 2, C.shadow);
+    D.circle(c, cx, cy, r.w / 2, fill);
     c.save();
-    c.shadowColor = 'rgba(0,0,0,0.12)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.circle(c, cx, cy, r.w / 2, T.card);
-    c.restore();
-    // 边框（和游戏内 FAB 一样贴边描）：先一圈淡色轨道，再叠已解锁比例的绿色进度弧。
-    // 0 进度时轨道也必须画 —— 否则新玩家看到的奖杯按钮「没有边框」。
-    c.save();
-    c.strokeStyle = theme.dark ? 'rgba(255,255,255,0.18)' : 'rgba(35,128,78,0.22)';
+    c.strokeStyle = C.border;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(cx, cy, r.w / 2 - 1, 0, Math.PI * 2);
     c.stroke();
-    if (unlocked > 0) {
-      c.strokeStyle = T.primary;
+    c.restore();
+    if (o.progress > 0) {
+      c.save();
+      c.strokeStyle = C.green;
+      c.lineWidth = 2.6;
       c.lineCap = 'round';
       c.beginPath();
-      c.arc(cx, cy, r.w / 2 - 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (unlocked / total));
+      c.arc(cx, cy, r.w / 2 - 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, o.progress));
       c.stroke();
+      c.restore();
     }
-    c.restore();
-    // 用 mdi:trophy-outline（和 web 的图标语言一致）；字体里取不到时才退回手绘奖杯
-    if (!icons.draw(c, 'trophy', cx, cy - 1, 21, unlocked > 0 ? T.primary : T.text)) {
-      this.drawTrophy(c, cx, cy - 1, 21, unlocked > 0 ? T.primary : T.text);
+    let drawn = false;
+    if (iconKey === 'trophy') drawn = icons.draw(c, 'trophy', cx, cy - 1, 21, C.ink);
+    else if (iconKey === 'calendar') drawn = icons.draw(c, 'calendar', cx, cy - 1, 21, C.ink);
+    else drawn = icons.draw(c, iconKey, cx, cy - 1, 21, C.ink);
+    if (!drawn) {
+      if (iconKey === 'trophy') this.drawTrophy(c, cx, cy - 1, 21, C.ink);
+      else if (iconKey === 'calendar') this.drawCalendarGlyph(c, cx, cy - 1, 21, C.ink);
+      else D.text(c, fallback, cx, cy, { size: 20, weight: 'bold', color: C.ink, align: 'center' });
     }
-    // 有新解锁：右上角一个暖色小圆点
-    if (achv.hasNew()) {
-      D.circle(c, cx + r.w * 0.34, cy - r.h * 0.34, 4.2, T.god || T.primary);
-    }
-    this.addButton('achv', r.x, r.y, r.w, r.h, () => this.openAchv());
+    if (o.dot) D.circle(c, cx + r.w * 0.34, cy - r.h * 0.34, 4.2, C.coral);
+    this.addButton(id, r.x, r.y, r.w, r.h, onTap);
+  }
+
+  drawAchvButton(c) {
+    const C = stickers();
+    const unlocked = achv.unlockedCount();
+    const total = Math.max(1, achv.totalCount());
+    this.drawStickerFab(c, this.achvRect, C.lemon, 'trophy', '🏆', 'achv', () => this.openAchv(), {
+      progress: unlocked / total,
+      dot: achv.hasNew(),
+    });
   }
 
   drawAchv(c) {
@@ -925,17 +947,18 @@ class HomeScene extends Scene {
     const gx = g.x + g.w / 2;
     const gy = g.y + g.h / 2;
     const closeAlpha = Math.min(1, Math.max(0, (ease - 0.45) / 0.4));
+    const CC = stickers();
     c.save();
     c.globalAlpha = closeAlpha;
-    c.shadowColor = 'rgba(0,0,0,0.12)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.circle(c, gx, gy, g.w / 2, theme.tokens.card);
-    c.restore();
-    c.save();
-    c.globalAlpha = closeAlpha;
-    if (!icons.draw(c, 'close', gx, gy, 20, theme.tokens.text)) {
-      D.text(c, '×', gx, gy, { size: 20, color: theme.tokens.text, align: 'center' });
+    D.circle(c, gx + 1, gy + 3, g.w / 2, CC.shadow);
+    D.circle(c, gx, gy, g.w / 2, CC.lemon);
+    c.strokeStyle = CC.border;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(gx, gy, g.w / 2 - 1, 0, Math.PI * 2);
+    c.stroke();
+    if (!icons.draw(c, 'close', gx, gy, 20, CC.ink)) {
+      D.text(c, '×', gx, gy, { size: 20, color: CC.ink, align: 'center' });
     }
     c.restore();
     if (ease > 0.75) {
@@ -1009,30 +1032,11 @@ class HomeScene extends Scene {
   }
 
   drawDailyButton(c) {
-    const T = theme.tokens;
-    const r = this.dailyRect;
-    const cx = r.x + r.w / 2;
-    const cy = r.y + r.h / 2;
+    const C = stickers();
     const done = !daily.hasNew();
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,0.12)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.circle(c, cx, cy, r.w / 2, T.card);
-    c.restore();
-    // 外圈固定蓝色（和游戏内「模式切换」FAB 的蓝同一套），当天是否完成看右上角红点
-    c.save();
-    c.strokeStyle = theme.dark ? '#38bdf8' : '#0ea5e9';
-    c.lineWidth = 2;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.arc(cx, cy, r.w / 2 - 1, 0, Math.PI * 2);
-    c.stroke();
-    c.restore();
-    this.drawCalendarGlyph(c, cx, cy - 1, 22, done ? T.primary : T.text);
-    // 今天还没完成 → 小红点（和成就的新解锁红点同款）
-    if (!done) D.circle(c, cx + r.w * 0.34, cy - r.h * 0.34, 4.2, T.god || T.primary);
-    this.addButton('daily', r.x, r.y, r.w, r.h, () => this.openDaily());
+    this.drawStickerFab(c, this.dailyRect, C.sky, 'calendar', '📅', 'daily', () => this.openDaily(), {
+      dot: !done,
+    });
   }
 
   drawDaily(c) {
@@ -1078,17 +1082,18 @@ class HomeScene extends Scene {
     const gx = g.x + g.w / 2;
     const gy = g.y + g.h / 2;
     const closeAlpha = Math.min(1, Math.max(0, (ease - 0.45) / 0.4));
+    const CC = stickers();
     c.save();
     c.globalAlpha = closeAlpha;
-    c.shadowColor = 'rgba(0,0,0,0.12)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.circle(c, gx, gy, g.w / 2, theme.tokens.card);
-    c.restore();
-    c.save();
-    c.globalAlpha = closeAlpha;
-    if (!icons.draw(c, 'close', gx, gy, 20, theme.tokens.text)) {
-      D.text(c, '×', gx, gy, { size: 20, color: theme.tokens.text, align: 'center' });
+    D.circle(c, gx + 1, gy + 3, g.w / 2, CC.shadow);
+    D.circle(c, gx, gy, g.w / 2, CC.lemon);
+    c.strokeStyle = CC.border;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(gx, gy, g.w / 2 - 1, 0, Math.PI * 2);
+    c.stroke();
+    if (!icons.draw(c, 'close', gx, gy, 20, CC.ink)) {
+      D.text(c, '×', gx, gy, { size: 20, color: CC.ink, align: 'center' });
     }
     c.restore();
     if (ease > 0.75) {
@@ -1097,29 +1102,8 @@ class HomeScene extends Scene {
   }
 
   drawSettingsButton(c) {
-    const T = theme.tokens;
-    const r = this.gearRect;
-    const cx = r.x + r.w / 2;
-    const cy = r.y + r.h / 2;
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,0.12)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.circle(c, cx, cy, r.w / 2, T.card);
-    c.restore();
-    // 橙色整圈边框：和成就 FAB 的进度环同款，只是这里固定满圈
-    c.save();
-    c.strokeStyle = T.god || '#c2410c';
-    c.lineWidth = 2;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.arc(cx, cy, r.w / 2 - 1, 0, Math.PI * 2);
-    c.stroke();
-    c.restore();
-    if (!icons.draw(c, 'settings', cx, cy, 22, T.text)) {
-      D.text(c, '⚙', cx, cy, { size: 20, color: T.text, align: 'center' });
-    }
-    this.addButton('settings', r.x, r.y, r.w, r.h, () => {
+    const C = stickers();
+    this.drawStickerFab(c, this.gearRect, C.pink, 'settings', '⚙', 'settings', () => {
       this.settingsOpen = true;
       this.settingsAnim = 0;
       this.settingsScroll = 0;
@@ -1273,6 +1257,7 @@ class HomeScene extends Scene {
   // interactive 为真时才注册按钮 —— 动画过程中不响应点击（和 web 一致）。
   drawSettingsContent(c, opts) {
     const T = theme.tokens;
+    const C = stickers();
     const L = opts.L;
     const scroll = opts.scroll || 0;
     const interactive = !!opts.interactive;
@@ -1281,19 +1266,19 @@ class HomeScene extends Scene {
       this.addButton(id, x, y - scroll, w, h, onTap);
     };
 
-    // 标题：绿色徽章 + 「设置」
+    // 标题：奶油贴纸徽章 + 「设置」
     const hero = L.hero;
-    const hg = c.createLinearGradient(hero.x, hero.y, hero.x + hero.w, hero.y + hero.h);
-    hg.addColorStop(0, T.primary);
-    hg.addColorStop(1, '#37a06a');
-    c.fillStyle = hg;
-    D.fillRoundRect(c, hero.x, hero.y, hero.w, hero.h, 12);
-    if (!icons.draw(c, 'settings', hero.x + hero.w / 2, hero.y + hero.h / 2, 21, '#fff')) {
-      D.text(c, '⚙', hero.x + hero.w / 2, hero.y + hero.h / 2, { size: 20, color: '#fff', align: 'center' });
+    D.fillRoundRect(c, hero.x + 1, hero.y + 3, hero.w, hero.h, 12, C.shadow);
+    D.fillRoundRect(c, hero.x, hero.y, hero.w, hero.h, 12, C.lemon);
+    D.strokeRoundRect(c, hero.x + 1, hero.y + 1, hero.w - 2, hero.h - 2, 12, C.border, 2);
+    if (!icons.draw(c, 'settings', hero.x + hero.w / 2, hero.y + hero.h / 2, 21, C.ink)) {
+      D.text(c, '⚙', hero.x + hero.w / 2, hero.y + hero.h / 2, { size: 20, color: C.ink, align: 'center' });
     }
     D.text(c, t('home.settings'), hero.x + hero.w + 12, hero.y + hero.h / 2 + 1, {
-      size: 21, weight: 'bold', color: T.text,
+      size: 21, weight: 'bold', color: C.ink,
     });
+    D.fillRoundRect(c, hero.x + hero.w + 12, hero.y + hero.h / 2 + 14, 44, 4, 2, C.gold);
+    stickerSparkle(c, hero.x + hero.w + 66, hero.y + 8, 4, C.coral);
 
     // 卡片（含组标题、卡内空白）先注册一个空热区：点它不关闭面板；
     // 只有点卡片之外的空白处才会落到遮罩（关闭）。选项按钮随后注册，仍优先于这里。
@@ -1307,12 +1292,13 @@ class HomeScene extends Scene {
 
     L.blocks.forEach((block, bi) => {
       const r = block.rect;
-      D.card(c, r.x, r.y, r.w, r.h, T);
+      stickerCard(c, r.x, r.y, r.w, r.h, 14, C.card, C, { shadow: 4, border: 2 });
       if (block.kind === 'seg') {
-        D.text(c, block.title, r.x + 16, r.y + 12 + 7, { size: 14, weight: 'bold', color: T.muted });
+        D.text(c, block.title, r.x + 16, r.y + 12 + 7, { size: 14, weight: 'bold', color: C.ink });
         const seg = { x: r.x + 12, y: r.y + 12 + L.blockHeadH, w: r.w - 24, h: L.segH };
         // 分段容器用页面底色（web 的 .seg 也是 --bg-color）
-        D.fillRoundRect(c, seg.x, seg.y, seg.w, seg.h, 14, T.bg);
+        D.fillRoundRect(c, seg.x, seg.y, seg.w, seg.h, 14, C.cream);
+        D.strokeRoundRect(c, seg.x + 1, seg.y + 1, seg.w - 2, seg.h - 2, 14, C.border, 1.5);
         const meta = this.settingSegOptions(block.key);
         const n = meta.options.length;
         const gap = 6;
@@ -1320,7 +1306,8 @@ class HomeScene extends Scene {
         // 选中态是一块绿色滑块（web 的 .seg-slider）：切换时带弹性滑过去，而不是瞬移
         // 过冲时最多溢出 0.12 个格子，避免滑块顶出分段容器
         const index = Math.min(n - 1 + 0.12, Math.max(-0.12, this.segIndex(block.key, itemW, gap)));
-        D.fillRoundRect(c, seg.x + L.segPad + index * (itemW + gap), seg.y + L.segPad, itemW, L.segItemH, 11, T.primary);
+        D.fillRoundRect(c, seg.x + L.segPad + index * (itemW + gap), seg.y + L.segPad, itemW, L.segItemH, 11, C.lemon);
+        D.strokeRoundRect(c, seg.x + L.segPad + index * (itemW + gap) + 1, seg.y + L.segPad + 1, itemW - 2, L.segItemH - 2, 11, C.border, 1.5);
         meta.options.forEach((opt, oi) => {
           const value = opt[0];
           const label = opt[1];
@@ -1328,7 +1315,7 @@ class HomeScene extends Scene {
           const cx = seg.x + L.segPad + oi * (itemW + gap);
           const cy = seg.y + L.segPad + L.segItemH / 2;
           const on = meta.current === value;
-          const color = on ? '#fff' : T.text;
+          const color = on ? C.ink : C.muted;
           const iconSize = 16;
           const textW = D.measure(c, label, 13, 'bold');
           const groupW = icon ? iconSize + 6 + textW : textW;
@@ -1370,27 +1357,22 @@ class HomeScene extends Scene {
           ];
           rowsMeta.forEach((meta, ri) => {
             const row = { x: r.x + 12, y: r.y + 12 + ri * (L.switchRowH + 8), w: r.w - 24, h: L.switchRowH };
-            D.fillRoundRect(c, row.x, row.y, row.w, row.h, 14, T.bg);
+            D.fillRoundRect(c, row.x, row.y, row.w, row.h, 14, C.cream);
+            D.strokeRoundRect(c, row.x + 1, row.y + 1, row.w - 2, row.h - 2, 14, C.border, 1.5);
             const on = meta.on;
             const tile = { x: row.x + 12, y: row.y + (row.h - 34) / 2, w: 34, h: 34 };
-            if (on) {
-              const tg = c.createLinearGradient(tile.x, tile.y, tile.x + tile.w, tile.y + tile.h);
-              tg.addColorStop(0, T.primary);
-              tg.addColorStop(1, '#37a06a');
-              c.fillStyle = tg;
-              D.fillRoundRect(c, tile.x, tile.y, tile.w, tile.h, 11);
-            } else {
-              D.fillRoundRect(c, tile.x, tile.y, tile.w, tile.h, 11, T.card);
-            }
-            const iconColor = on ? '#fff' : T.muted;
+            D.fillRoundRect(c, tile.x, tile.y, tile.w, tile.h, 11, on ? C.lemon : C.card);
+            D.strokeRoundRect(c, tile.x + 1, tile.y + 1, tile.w - 2, tile.h - 2, 11, C.border, 1.6);
+            const iconColor = on ? C.ink : C.muted;
             if (!icons.draw(c, on ? meta.iconOn : meta.iconOff, tile.x + tile.w / 2, tile.y + tile.h / 2, 19, iconColor)) {
               D.text(c, on ? meta.textOn : meta.textOff, tile.x + tile.w / 2, tile.y + tile.h / 2,
                 { size: 17, color: iconColor, align: 'center' });
             }
-            D.text(c, meta.label, tile.x + tile.w + 12, row.y + row.h / 2, { size: 14, weight: 'bold', color: T.text });
+            D.text(c, meta.label, tile.x + tile.w + 12, row.y + row.h / 2, { size: 14, weight: 'bold', color: C.ink });
             const sw = { x: row.x + row.w - 12 - 46, y: row.y + (row.h - 28) / 2, w: 46, h: 28 };
-            D.fillRoundRect(c, sw.x, sw.y, sw.w, sw.h, 14, on ? T.primary : T.border);
-            D.circle(c, sw.x + (on ? 33 : 14), sw.y + 14, 11, '#fff');
+            D.fillRoundRect(c, sw.x, sw.y, sw.w, sw.h, 14, on ? C.green : C.lilac);
+            D.strokeRoundRect(c, sw.x + 1, sw.y + 1, sw.w - 2, sw.h - 2, 14, C.border, 1.4);
+            D.circle(c, sw.x + (on ? 33 : 14), sw.y + 14, 11, C.white);
             addBtn(`setting-${bi}-${meta.key}`, row.x, row.y, row.w, row.h, meta.toggle);
           });
       }
@@ -1400,7 +1382,7 @@ class HomeScene extends Scene {
     const footText = `${t('home.dragTip')} · ${t('home.footer')}`;
     let footSize = 11.5;
     while (footSize > 9 && D.measure(c, footText, footSize) > W - L.pad * 2) footSize -= 0.5;
-    D.text(c, footText, W / 2, L.footY, { size: footSize, color: T.muted, align: 'center' });
+    D.text(c, footText, W / 2, L.footY, { size: footSize, color: C.muted, align: 'center' });
   }
 
   // 离屏画布：拿不到第二块画布时返回 null，调用方退化成「直接显示」
@@ -1446,7 +1428,7 @@ class HomeScene extends Scene {
       //（踩过：点任何地方都变成关闭设置）
       this.addButton('settings-mask', 0, 0, W, H, () => { this.settingsOpen = false; });
       c.save();
-      c.fillStyle = theme.tokens.bg;
+      c.fillStyle = stickers().cream;
       c.fillRect(0, 0, W, H);
       c.translate(0, -scroll);
       this.drawSettingsContent(c, { L, scroll, interactive: true });
@@ -1459,7 +1441,7 @@ class HomeScene extends Scene {
         c.beginPath();
         c.arc(cx, cy, Math.max(0.1, maxR * ease), 0, Math.PI * 2);
         c.clip();
-        c.fillStyle = theme.tokens.bg;
+        c.fillStyle = stickers().cream;
         c.fillRect(0, 0, W, H);
         c.translate(0, -scroll);
         this.drawSettingsContent(c, { L, scroll, interactive: false });
@@ -1478,7 +1460,7 @@ class HomeScene extends Scene {
         c.clip();
         // 圆形里先铺**不透明**面板底色：离屏画布只装内容（透明底），
         // 底色跟着圆形一起长出来，否则展开过程中会透出首页蜂窝。
-        c.fillStyle = theme.tokens.bg;
+        c.fillStyle = stickers().cream;
         c.fillRect(0, 0, W, H);
         // 只有「内容」比圆形晚一点显形（web：opacity .28s delay .16s）
         c.globalAlpha = Math.min(1, Math.max(0, (ease - 0.18) / 0.5));
@@ -1489,17 +1471,18 @@ class HomeScene extends Scene {
 
     // 关闭按钮：画在齿轮那一格，展开过半后才可点
     const closeAlpha = Math.min(1, Math.max(0, (ease - 0.45) / 0.4));
+    const CC = stickers();
     c.save();
     c.globalAlpha = closeAlpha;
-    c.shadowColor = 'rgba(0,0,0,0.12)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.circle(c, gear.x + gear.w / 2, gear.y + gear.h / 2, gear.w / 2, theme.tokens.card);
-    c.restore();
-    c.save();
-    c.globalAlpha = closeAlpha;
-    if (!icons.draw(c, 'close', gear.x + gear.w / 2, gear.y + gear.h / 2, 20, theme.tokens.text)) {
-      D.text(c, '×', gear.x + gear.w / 2, gear.y + gear.h / 2, { size: 20, color: theme.tokens.text, align: 'center' });
+    D.circle(c, gear.x + gear.w / 2 + 1, gear.y + gear.h / 2 + 3, gear.w / 2, CC.shadow);
+    D.circle(c, gear.x + gear.w / 2, gear.y + gear.h / 2, gear.w / 2, CC.lemon);
+    c.strokeStyle = CC.border;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(gear.x + gear.w / 2, gear.y + gear.h / 2, gear.w / 2 - 1, 0, Math.PI * 2);
+    c.stroke();
+    if (!icons.draw(c, 'close', gear.x + gear.w / 2, gear.y + gear.h / 2, 20, CC.ink)) {
+      D.text(c, '×', gear.x + gear.w / 2, gear.y + gear.h / 2, { size: 20, color: CC.ink, align: 'center' });
     }
     c.restore();
     if (ease > 0.75) {

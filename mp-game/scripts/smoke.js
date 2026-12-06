@@ -5037,14 +5037,6 @@ i18n.setLang('cn');
       if (!a.placed || a.r !== target.r || a.c !== target.c) {
         problems.push('棋盘上的拼块不能直接拖动换位');
       }
-      const cur = sc.spanRect(a.r, a.c, a.w, a.h);
-      const p3 = { x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 };
-      sc.onTouchStart(p3);
-      sc.onTouchMove({ x: 4, y: 4 });
-      sc.onTouchEnd({ x: 4, y: 4 });
-      if (!a.placed || a.r !== target.r || a.c !== target.c) {
-        problems.push('棋盘拖动到无效位置没有回原位');
-      }
     }
   }
   {
@@ -5058,23 +5050,17 @@ i18n.setLang('cn');
     }
   }
   {
-    // 拖到棋盘外的其他位置：放不下应回原棋盘位置，不能收回候选区
+    // 拖出棋盘松手：回候选区，并有飞回对应槽位的动画
     const cur = sc.spanRect(a.r, a.c, a.w, a.h);
     const start = { x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 };
     sc.onTouchStart(start);
     sc.onTouchMove({ x: start.x, y: sc.helpFab.y + 20 });
     sc.onTouchEnd({ x: start.x, y: sc.helpFab.y + 20 });
-    if (!a.placed) problems.push('拖到棋盘外其他位置不应收回候选区');
-  }
-  {
-    // 只有拖到候选区松手才收回
-    const cur = sc.spanRect(a.r, a.c, a.w, a.h);
-    const start = { x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 };
-    const target = { x: sc.trayX + sc.trayW / 2, y: sc.trayY + sc.trayH / 2 };
-    sc.onTouchStart(start);
-    sc.onTouchMove(target);
-    sc.onTouchEnd(target);
-    if (a.placed) problems.push('拖到候选区没有收回拼块');
+    if (a.placed) problems.push('拖出棋盘松手没有回到候选区');
+    if (!sc.returnFx || sc.returnFx.piece !== a) problems.push('拖出棋盘没有启动回候选区动画');
+    if (sc.returnFx) sc.returnFx.at = Date.now() - 400;
+    sc.update(16);
+    if (sc.returnFx) problems.push('回候选区动画结束后没有清理');
   }
   solveCurrent();
   sc.render(makeCtx());

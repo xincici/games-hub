@@ -3,6 +3,7 @@
 const theme = require('./theme');
 const D = require('./draw');
 const icons = require('./icons');
+const sticker = require('./sticker');
 
 const H = 32;
 const PAD_X = 14;
@@ -35,13 +36,12 @@ function draw(c, scene, label, kind, x, y, opts) {
   const w = o.width || width(c, label);
   const h = o.h || H;
   const primary = k !== 'replay';
+  const C = sticker.colors();
   const iconKey = k === 'new' ? 'gamepad' : k === 'continue' ? 'play' : primary ? 'arrow-right' : 'undo';
-  if (primary) {
-    D.fillRoundRect(c, x, y, w, h, 8, T.primary);
-  } else {
-    D.strokeRoundRect(c, x, y, w, h, 8, T.god, 1);
-  }
-  const fg = primary ? '#ffffff' : T.god;
+  D.fillRoundRect(c, x + 1, y + 3, w, h, 8, C.shadow);
+  D.fillRoundRect(c, x, y, w, h, 8, primary ? C.lemon : C.pink);
+  D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 8, C.border, 2);
+  const fg = C.ink;
   const iconSize = Math.min(ICON, h - 10);
   const textW = D.measure(c, text, SIZE, FONT_WEIGHT);
   const groupW = iconSize + GAP + textW;

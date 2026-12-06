@@ -8,6 +8,7 @@ const theme = require('../../core/theme');
 const D = require('../../core/draw');
 const icons = require('../../core/icons');
 const i18n = require('../../core/i18n');
+const sticker = require('../../core/sticker');
 
 const { t } = i18n;
 
@@ -40,10 +41,7 @@ const FIRE_COLORS = [
 // 半透明卡片：背景的烟花要能透出来，所以不用不透明的 T.card。
 // 阴影 + 细描边保证卡片边界依然清楚；文字对比度不受影响（只透 12%~16%）。
 // 卡片配色：某个游戏的成就全部达成时换成浅橙底（暗色用暖橙半透明，避免整块发亮）
-const CARD_FILL_DONE = { dark: 'rgba(150,86,32,0.5)', light: 'rgba(255,214,170,0.9)' };
-const CARD_FILL = { dark: 'rgba(52,52,52,0.84)', light: 'rgba(255,255,255,0.86)' };
-const CARD_STROKE_DONE = { dark: 'rgba(224,150,80,0.5)', light: 'rgba(216,138,66,0.5)' };
-const CARD_STROKE = { dark: 'rgba(88,88,88,0.55)', light: 'rgba(210,218,228,0.75)' };
+
 
 // 手绘日历（icon font 里没有日历图标）——和首页每日挑战 FAB 同一个造型
 function drawCalendar(c, cx, cy, size, color) {
@@ -115,27 +113,28 @@ function nameProbeCtx() {
   return nameProbe;
 }
 
-function cardColors(dark, allDone) {
-  const k = dark ? 'dark' : 'light';
-  return allDone
-    ? { fill: CARD_FILL_DONE[k], stroke: CARD_STROKE_DONE[k] }
-    : { fill: CARD_FILL[k], stroke: CARD_STROKE[k] };
-}
-
 function glassCard(c, x, y, w, h, radius, dark, lifted, flat, allDone) {
-  const T = theme.tokens;
-  c.save();
-  if (!flat) {
-    // 拖动中的卡阴影更重，看起来是「离开桌面」的
-    c.shadowColor = lifted ? 'rgba(0,0,0,0.3)' : T.cardShadow;
-    c.shadowBlur = lifted ? 18 : 12;
-    c.shadowOffsetY = lifted ? 6 : 2;
+  const C = sticker.colors();
+  const fill = allDone
+    ? (dark ? 'rgba(150,86,32,0.5)' : 'rgba(255,214,170,0.9)')
+    : (dark ? 'rgba(52,52,52,0.84)' : 'rgba(255,255,255,0.86)');
+  if (flat) {
+    D.fillRoundRect(c, x, y, w, h, radius, fill);
+    D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, radius, C.border, 2);
+    return;
   }
-  // 全部达成：卡片底色换成浅橙（仍然半透明，烟花能透出来）
-  const colors = cardColors(dark, allDone);
-  D.fillRoundRect(c, x, y, w, h, radius, colors.fill);
-  c.restore();
-  D.strokeRoundRect(c, x, y, w, h, radius, colors.stroke, 1);
+  if (lifted) {
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.24)';
+    c.shadowBlur = 18;
+    c.shadowOffsetY = 7;
+    D.fillRoundRect(c, x, y, w, h, radius, fill);
+    c.restore();
+  } else {
+    D.fillRoundRect(c, x + 1, y + 3, w, h, radius, C.shadow);
+    D.fillRoundRect(c, x, y, w, h, radius, fill);
+  }
+  D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, radius, C.border, 2);
 }
 
 class Celebration {
@@ -316,7 +315,7 @@ class AchvPage {
       draw();
       return;
     }
-    const T = theme.tokens;
+    const C = sticker.colors();
     const k = Math.min(1, age / 220);
     const pulse = 0.5 + 0.5 * Math.sin(age / 95);
     const fade = age > SPOT_MS - 420 ? Math.max(0, (SPOT_MS - age) / 420) : 1;
@@ -328,14 +327,14 @@ class AchvPage {
     draw();
     // 高亮盖在这一行之上：橙描边呼吸 + 一点点橙底
     c.globalAlpha = fade * (0.14 + 0.14 * pulse);
-    D.fillRoundRect(c, x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, T.god);
+    D.fillRoundRect(c, x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, C.coral);
     c.globalAlpha = fade * (0.55 + 0.45 * pulse);
-    D.strokeRoundRect(c, x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, T.god, 1.8);
+    D.strokeRoundRect(c, x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, C.coral, 1.8);
     // 右上角「新」小胶囊
     c.globalAlpha = fade;
     const label = t('achvNew');
     const bw = Math.max(18, D.measure(c, label, 8.5, 'bold') + 10);
-    D.fillRoundRect(c, x + w - bw, y - 7, bw, 13, 6.5, T.god);
+    D.fillRoundRect(c, x + w - bw, y - 7, bw, 13, 6.5, C.coral);
     D.text(c, label, x + w - bw / 2, y - 0.5, { size: 8.5, weight: 'bold', color: '#ffffff', align: 'center' });
     c.globalAlpha = 1;
     c.restore();
@@ -428,6 +427,7 @@ class AchvPage {
     const scroll = o.scroll || 0;
     const interactive = !!o.interactive;
     const T = theme.tokens;
+    const C = sticker.colors();
     const dark = !!theme.dark;
 
     c.save();
@@ -435,12 +435,12 @@ class AchvPage {
     c.globalAlpha = o.bgAlpha == null ? 1 : o.bgAlpha;
 
     // 底：页面底色 + 一点点主色渐变，让喜庆感从背景透出来（渐变对象缓存，别每帧新建）
-    c.fillStyle = T.bg;
+    c.fillStyle = C.cream;
     c.fillRect(0, 0, W, H);
     if (!this.topGrad || this.topGradDark !== dark) {
       this.topGrad = c.createLinearGradient(0, 0, 0, H * 0.6);
-      this.topGrad.addColorStop(0, dark ? 'rgba(35,128,78,0.16)' : 'rgba(35,128,78,0.10)');
-      this.topGrad.addColorStop(1, 'rgba(35,128,78,0)');
+      this.topGrad.addColorStop(0, dark ? 'rgba(255,211,107,0.10)' : 'rgba(255,226,236,0.55)');
+      this.topGrad.addColorStop(1, 'rgba(255,226,236,0)');
       this.topGradDark = dark;
     }
     c.fillStyle = this.topGrad;
@@ -493,6 +493,7 @@ class AchvPage {
     c.shadowOffsetY = 2;
     D.fillRoundRect(c, pillX, pillY, pillW, pillH, pillH / 2, T.primary);
     c.restore();
+    D.strokeRoundRect(c, pillX + 1, pillY + 1, pillW - 2, pillH - 2, pillH / 2, C.border, 1.5);
     D.text(c, hint, W / 2, pillY + pillH / 2, {
       size: hintSize, weight: 'bold', color: '#ffffff', align: 'center',
     });
@@ -502,7 +503,7 @@ class AchvPage {
     if (max > 0 && viewH > 0) {
       const railH = Math.max(30, (viewH * viewH) / Math.max(viewH, this.contentHeight()));
       const railY = top + ((viewH - railH) * scroll) / max;
-      D.fillRoundRect(c, W - 5, railY, 2.5, railH, 1.25, T.border);
+      D.fillRoundRect(c, W - 5, railY, 2.5, railH, 1.25, C.border);
     }
 
     if (interactive && ease > 0.75) {
@@ -513,6 +514,7 @@ class AchvPage {
 
   drawHeader(c, ease) {
     const T = theme.tokens;
+    const C = sticker.colors();
     const s = this.data.summary;
     // alpha 由 draw() 的 contentAlpha 统一控制（和设置面板同一条 0.18 / 0.5 曲线），
     // 这里不要再自己算一份，否则头部和卡片淡入速度不一致
@@ -520,10 +522,13 @@ class AchvPage {
 
     const top = this.safeTop + 18;
     D.text(c, t('achvTitle'), W / 2, top, {
-      size: 19, weight: 'bold', color: T.text, align: 'center',
+      size: 19, weight: 'bold', color: C.ink, align: 'center',
     });
+    const titleW = D.measure(c, t('achvTitle'), 19, 'bold');
+    D.fillRoundRect(c, W / 2 - 22, top + 11, 44, 4, 2, C.gold);
+    sticker.sparkle(c, W / 2 + titleW / 2 + 8, top - 3, 4, C.coral);
     D.text(c, t('achvSubtitle'), W / 2, top + 20, {
-      size: 10, color: T.muted, align: 'center',
+      size: 10, color: C.muted, align: 'center',
     });
 
     // 三个总览小卡
@@ -532,18 +537,18 @@ class AchvPage {
     const chipH = 46;
     const chipY = top + 32;
     const chips = [
-      { value: `${s.unlocked}/${s.total}`, label: t('achvChipAchv'), accent: T.primary },
-      { value: `${s.cleared}/${s.games || 25}`, label: t('achvChipCleared'), accent: T.god || T.primary },
-      { value: String(s.plays), label: t('achvChipPlays'), accent: T.info || T.primary },
+      { value: `${s.unlocked}/${s.total}`, label: t('achvChipAchv'), accent: C.green, fill: C.lemon },
+      { value: `${s.cleared}/${s.games || 25}`, label: t('achvChipCleared'), accent: C.coral, fill: C.sky },
+      { value: String(s.plays), label: t('achvChipPlays'), accent: C.ink, fill: C.pink },
     ];
     chips.forEach((chip, i) => {
       const x = SIDE + i * (chipW + gap);
-      glassCard(c, x, chipY, chipW, chipH, 12, theme.dark);
+      sticker.card(c, x, chipY, chipW, chipH, 12, chip.fill, C, { shadow: 3, border: 1.8 });
       D.text(c, chip.value, x + chipW / 2, chipY + 18, {
         size: 17, weight: 'bold', color: chip.accent, align: 'center',
       });
       D.text(c, chip.label, x + chipW / 2, chipY + 35, {
-        size: 9, color: T.muted, align: 'center',
+        size: 9, weight: 'bold', color: C.muted, align: 'center',
       });
     });
     c.restore();
@@ -551,6 +556,7 @@ class AchvPage {
 
   drawCard(c, game, y, h, ease, lifted, flat) {
     const T = theme.tokens;
+    const C = sticker.colors();
     const dark = !!theme.dark;
     c.save();
     // 抬起（拖动）时强制不透明；其余继承 contentAlpha，别自己算一份
@@ -577,14 +583,14 @@ class AchvPage {
     this.drawHexIcon(c, cx, blockTop + HEX_R, HEX_R, game);
     nameLines.forEach((line, i) => {
       D.text(c, line, cx, blockTop + HEX_R * 2 + 8 + NAME_LH * (i + 0.5), {
-        size: 12, weight: 'bold', color: T.text, align: 'center',
+        size: 12, weight: 'bold', color: C.ink, align: 'center',
       });
     });
 
     // 左 3 / 右 7 之间的极淡分隔线
     // 分隔线只占卡片内高的 75%，短一点更像「分栏」而不是贯穿卡片的竖线
     const divH = Math.round((h - CARD_PAD * 2 - 6) * 0.75);
-    D.divider(c, SIDE + LEFT_W, y + h / 2, divH, T.border, 1);
+    D.divider(c, SIDE + LEFT_W, y + h / 2, divH, C.border, 1);
 
     // 右 7：成就列表，垂直居中
     const rows = game.achv.length;
@@ -613,7 +619,8 @@ class AchvPage {
 
   drawHexIcon(c, cx, cy, r, game) {
     const T = theme.tokens;
-    const accent = game.accent || T.primary;
+    const C = sticker.colors();
+    const accent = game.accent || C.green;
     c.save();
     c.beginPath();
     for (let i = 0; i < 6; i += 1) {
@@ -640,44 +647,46 @@ class AchvPage {
   // 隐藏成就行：未达成只有 ****** + 未达成；达成后显示橙色名字 + 一句说明
   drawHiddenRow(c, x, y, w, h, item, dark) {
     const T = theme.tokens;
+    const C = sticker.colors();
     if (!item || !item.unlocked) {
-      D.text(c, t('achvHiddenLocked'), x + 12, y + h / 2, { size: 11.5, weight: 'bold', color: T.muted });
-      D.text(c, t('achvNotDone'), x + w - 12, y + h / 2, { size: 10, color: T.muted, align: 'right' });
+      D.text(c, t('achvHiddenLocked'), x + 12, y + h / 2, { size: 11.5, weight: 'bold', color: C.muted });
+      D.text(c, t('achvNotDone'), x + w - 12, y + h / 2, { size: 10, color: C.muted, align: 'right' });
       return;
     }
-    D.text(c, item.name, x + 12, y + 11, { size: 11.5, weight: 'bold', color: T.god });
-    D.text(c, item.desc, x + 12, y + 24, { size: 9, color: T.muted });
+    D.text(c, item.name, x + 12, y + 11, { size: 11.5, weight: 'bold', color: C.coral });
+    D.text(c, item.desc, x + 12, y + 24, { size: 9, color: C.muted });
     // 暗色主题下成功态用白色，绿字绿底看不清
     D.text(c, t('achvDone'), x + w - 12, y + 11, {
-      size: 10, weight: 'bold', color: dark ? '#ffffff' : T.primary, align: 'right',
+      size: 10, weight: 'bold', color: C.green, align: 'right',
     });
   }
 
   drawAchvRow(c, x, y, w, h, a, dark) {
     const T = theme.tokens;
+    const C = sticker.colors();
     if (a.stat) {
       // 纯指标行（最高资产 / 最大单次得分…）：没有进度条，只显示数值
-      D.text(c, a.name, x + 12, y + h / 2, { size: 11.5, color: T.muted });
+      D.text(c, a.name, x + 12, y + h / 2, { size: 11.5, color: C.muted });
       const val = a.value > 0 ? `${a.value}${a.unit ? ` ${t(a.unit)}` : ''}` : '—';
-      D.text(c, val, x + w - 12, y + h / 2, { size: 10.5, weight: 'bold', color: T.text, align: 'right' });
+      D.text(c, val, x + w - 12, y + h / 2, { size: 10.5, weight: 'bold', color: C.ink, align: 'right' });
       return;
     }
     const done = !!a.unlocked;
     // ratio 在数据层算好（「越小越好」的成就不能直接用 value/target）
     const ratio = Math.max(0, Math.min(1, a.ratio == null ? (a.value / a.target) : a.ratio));
     // 药丸底保持原来的中性色（只是衬托），真正的「进展」用浅绿色填充
-    D.fillRoundRect(c, x, y, w, h, h / 2, dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.035)');
+    D.fillRoundRect(c, x, y, w, h, h / 2, C.lilac);
     if (ratio > 0) {
       c.save();
       D.roundRect(c, x, y, w, h, h / 2);
       c.clip();
       // 浅绿：暗色主题用 #4f9e74（浅色文字仍可读），亮色主题用 #8fd3af（深色文字仍可读）
-      c.fillStyle = dark ? 'rgba(79,158,116,0.88)' : 'rgba(143,211,175,0.92)';
+      c.fillStyle = C.mint;
       c.fillRect(x, y, w * (done ? 1 : ratio), h);
       c.restore();
     }
     // 暗色主题里成功态的绿压在浅绿填充上几乎看不见，统一改白色（亮色主题仍用主色绿）
-    const okColor = dark ? '#ffffff' : T.primary;
+    const okColor = C.ink;
     // 左侧标记
     const markX = x + h / 2 + 1;
     if (done) {
@@ -685,10 +694,10 @@ class AchvPage {
         D.circle(c, markX, y + h / 2, 3, okColor);
       }
     } else {
-      D.circle(c, markX, y + h / 2, 2.2, D.mix(T.muted, T.card, 0.45));
+      D.circle(c, markX, y + h / 2, 2.2, C.muted);
     }
     D.text(c, a.name, x + h + 4, y + h / 2, {
-      size: 11.5, color: done ? T.text : T.muted,
+      size: 11.5, color: done ? C.ink : C.muted,
     });
     // 计数型成就（累计胜利 / 达成 N 次）显示「x 次」，不是 x/target
     let label;
@@ -696,7 +705,7 @@ class AchvPage {
     else if (done) label = t('achvDone');
     else label = `${Math.min(a.value, a.target)}/${a.target}`;
     D.text(c, label, x + w - 12, y + h / 2, {
-      size: 10, weight: done ? 'bold' : 'normal', color: done ? okColor : T.muted, align: 'right',
+      size: 10, weight: done ? 'bold' : 'normal', color: done ? okColor : C.muted, align: 'right',
     });
   }
 }

@@ -1,6 +1,8 @@
 // Canvas 2D 绘制小工具：圆角卡片、居中文本、按钮、颜色混合、文字换行。
 const { ctx } = require('./canvas');
 const textsize = require('./textsize');
+const stickerPalette = require('./sticker-palette');
+const theme = require('./theme');
 
 function roundRect(c, x, y, w, h, r) {
   const radius = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -14,9 +16,25 @@ function roundRect(c, x, y, w, h, r) {
 }
 
 function fillRoundRect(c, x, y, w, h, r, fill) {
+  const T = theme.tokens;
+  const C = stickerPalette.colors();
+  // 全局按钮贴纸化：只命中「主色 / 橙色 / 浅色确认键」这类 30~40px 高的按钮，
+  // 不碰进度条、格子、开关轨道等小元素。局部按钮不用逐个改。
+  const candy = fill === T.primary || fill === T.god || fill === T.enter;
+  const buttonish = (h >= 22 && h <= 44 && w >= 22 && r >= 5
+    && (candy || fill === T.card))
+    || (h > 44 && h <= 80 && w >= 40 && r >= 6 && candy);
+  if (buttonish) {
+    roundRect(c, x + 1, y + 3, w, h, r);
+    c.fillStyle = C.shadow;
+    c.fill();
+  }
   roundRect(c, x, y, w, h, r);
   c.fillStyle = fill;
   c.fill();
+  if (buttonish) {
+    strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, 2);
+  }
 }
 
 function strokeRoundRect(c, x, y, w, h, r, stroke, width) {
@@ -101,12 +119,11 @@ function progressBar(c, x, y, w, h, progress, track, fill, radius) {
 }
 
 function card(c, x, y, w, h, tokens, radius) {
-  c.save();
-  c.shadowColor = tokens.cardShadow;
-  c.shadowBlur = 12;
-  c.shadowOffsetY = 2;
-  fillRoundRect(c, x, y, w, h, radius || 14, tokens.card);
-  c.restore();
+  const C = stickerPalette.colors();
+  const r = radius || 14;
+  fillRoundRect(c, x + 1, y + 3, w, h, r, C.shadow);
+  fillRoundRect(c, x, y, w, h, r, C.card);
+  strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, 2);
 }
 
 function circle(c, x, y, r, fill) {

@@ -7,6 +7,7 @@ const i18nCore = require('./i18n');
 const theme = require('./theme');
 const D = require('./draw');
 const icons = require('./icons');
+const sticker = require('./sticker');
 const { W, H, SAFE_TOP, SAFE_BOTTOM } = require('./canvas');
 
 if (!i18nCore.__shareHomeRegistered) {
@@ -551,24 +552,27 @@ function drawPreview(c, scene) {
   c.fillRect(0, 0, W, H);
   c.restore();
   // 卡片
-  D.fillRoundRect(c, cardX, cardY, cardW, r.cardH, 18, theme.dark ? '#2f2f31' : '#ffffff');
+  const C = sticker.colors();
+  sticker.card(c, cardX, cardY, cardW, r.cardH, 18, C.cream, C, { shadow: 5, border: 2.6 });
+  sticker.tape(c, cardX + 34, cardY + 2, 46, 10, C, -0.12);
   const title = (poster && poster.title) || gameTitleOf(preview && preview.gameId);
   D.text(c, title, cardX + cardW / 2, cardY + PV.padTop + PV.titleH / 2,
-    { size: 14, weight: 'bold', color: T.text, align: 'center' });
+    { size: 14, weight: 'bold', color: C.ink, align: 'center' });
   // 图片
   const imgY = cardY + r.imgY;
+  D.fillRoundRect(c, r.x - 1, imgY - 1, r.w + 2, r.h + 2, 11, C.border);
   if (poster && poster.canvas) {
     try {
       c.drawImage(poster.canvas, r.x, imgY, r.w, r.h);
     } catch (e) {
-      D.fillRoundRect(c, r.x, imgY, r.w, r.h, 10, T.bg);
+      D.fillRoundRect(c, r.x, imgY, r.w, r.h, 10, C.bg);
       D.text(c, t('app.sharePreviewFail'), r.x + r.w / 2, imgY + r.h / 2,
-        { size: 12, color: T.muted, align: 'center' });
+        { size: 12, color: C.muted, align: 'center' });
     }
   } else {
-    D.fillRoundRect(c, r.x, imgY, r.w, r.h, 10, T.bg);
+    D.fillRoundRect(c, r.x, imgY, r.w, r.h, 10, C.bg);
     D.text(c, t('app.sharePreviewBuilding'), r.x + r.w / 2, imgY + r.h / 2,
-      { size: 12, color: T.muted, align: 'center' });
+      { size: 12, color: C.muted, align: 'center' });
   }
   // 按钮行：取消 : 去分享 = 1 : 3
   const by = cardY + r.btnY;
@@ -580,13 +584,16 @@ function drawPreview(c, scene) {
   const ready = !!(poster && poster.path);
   const failed = !!(poster && !poster.path && poster.exportError);
   const canShare = ready || failed || waited > 2500;
-  D.fillRoundRect(c, r.x, by, cancelW, bh, 11, T.bg);
-  D.strokeRoundRect(c, r.x, by, cancelW, bh, 11, T.border, 1);
+  D.fillRoundRect(c, r.x + 1, by + 3, cancelW, bh, 11, C.shadow);
+  D.fillRoundRect(c, r.x, by, cancelW, bh, 11, C.lemon);
+  D.strokeRoundRect(c, r.x + 1, by + 1, cancelW - 2, bh - 2, 11, C.border, 2);
   D.text(c, t('app.shareCancel'), r.x + cancelW / 2, by + bh / 2,
-    { size: 14, weight: 'bold', color: T.text, align: 'center' });
-  D.fillRoundRect(c, goX, by, goW, bh, 11, canShare ? ROSE : T.border);
+    { size: 14, weight: 'bold', color: C.ink, align: 'center' });
+  D.fillRoundRect(c, goX + 1, by + 3, goW, bh, 11, C.shadow);
+  D.fillRoundRect(c, goX, by, goW, bh, 11, canShare ? ROSE : C.lilac);
+  D.strokeRoundRect(c, goX + 1, by + 1, goW - 2, bh - 2, 11, C.border, 2);
   D.text(c, t('app.shareGo'), goX + goW / 2, by + bh / 2,
-    { size: 14, weight: 'bold', color: canShare ? '#ffffff' : T.muted, align: 'center' });
+    { size: 14, weight: 'bold', color: canShare ? '#ffffff' : C.muted, align: 'center' });
   if (!ready) {
     D.text(c, failed || canShare ? t('app.sharePreviewFail') : t('app.sharePreviewBuilding'),
       r.x + r.w / 2, by - 10, { size: 11, color: T.muted, align: 'center' });
@@ -626,10 +633,21 @@ function panelRect(scene, top, height, opts) {
 // 结算面板：遮罩 + 右上角分享入口（不带最小尺寸；需要时由调用方传 minW / minH）。
 function resultPanel(c, scene, top, height, opts) {
   const o = opts || {};
+  const C = sticker.colors();
   const radius = o.radius != null ? o.radius : 14;
   const rect = panelRect(scene, top, height, o);
-  D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, o.color || theme.tokens.overlay);
-  if (o.stroke) D.strokeRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, theme.tokens.border, 1);
+  if (o.color) {
+    D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, o.color);
+    if (o.stroke) D.strokeRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, theme.tokens.border, 1);
+  } else {
+    // 保留旧版 overlay 填充：部分游戏的冒烟断言会用它来确认遮罩严格贴合记录区。
+    D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, theme.tokens.overlay);
+    sticker.card(c, rect.x, rect.y, rect.w, rect.h, radius, C.cream, C, { shadow: 5, border: 2.6 });
+    if (rect.h > 80) {
+      sticker.tape(c, rect.x + 34, rect.y + 2, 46, 10, C, -0.12);
+      sticker.sparkle(c, rect.x + 20, rect.y + 56, 4, C.coral);
+    }
+  }
   if (o.share !== false) {
     drawResultChip(c, scene, { x: rect.x + rect.w - 10 - 96, y: rect.y + 10, w: 96, h: 28 },
       { filled: true, label: t('app.shareCta') });
@@ -668,19 +686,17 @@ function drawResultChip(c, scene, rect, opts) {
   c.rotate(rot);
   c.scale(scale, scale);
   c.translate(-cx, -cy);
+  const C = sticker.colors();
   if (filled) {
+    D.fillRoundRect(c, r.x + 1, r.y + 2, r.w, r.h, r.h / 2, C.shadow);
     D.fillRoundRect(c, r.x, r.y, r.w, r.h, r.h / 2, ROSE);
+    D.strokeRoundRect(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, r.h / 2, C.border, 1.6);
   } else {
-    c.save();
-    c.globalAlpha *= 0.95;
-    c.shadowColor = 'rgba(0,0,0,0.25)';
-    c.shadowBlur = 10;
-    c.shadowOffsetY = 2;
-    D.fillRoundRect(c, r.x, r.y, r.w, r.h, r.h / 2, theme.dark ? 'rgba(38,38,38,0.72)' : 'rgba(255,255,255,0.92)');
-    c.restore();
-    D.strokeRoundRect(c, r.x, r.y, r.w, r.h, r.h / 2, ROSE, 1.4);
+    D.fillRoundRect(c, r.x + 1, r.y + 2, r.w, r.h, r.h / 2, C.shadow);
+    D.fillRoundRect(c, r.x, r.y, r.w, r.h, r.h / 2, C.card);
+    D.strokeRoundRect(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, r.h / 2, ROSE, 1.8);
   }
-  const fg = filled ? '#ffffff' : (theme.dark ? '#ffffff' : ROSE);
+  const fg = filled ? '#ffffff' : C.ink;
   const iconSize = Math.min(15, r.h - 8);
   const textW = D.measure(c, label, 11.5, 'bold');
   const groupW = iconSize + 5 + textW;

@@ -24,7 +24,7 @@ function preload() {
   image = wx.createImage();
   image.onload = () => { ready = true; };
   image.onerror = () => { ready = false; };
-  image.src = 'images/mahjong-tiles.png';
+  image.src = 'images/mahjong-tiles.jpg';
 }
 
 function drawFace(c, key, x, y, w, h) {

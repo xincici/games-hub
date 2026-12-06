@@ -628,7 +628,7 @@ game.js
 
 - **玩法**：8×8 棋盘，固定块（1/2/3 各一块，共 6 格）不能动；玩家有 8 个矩形拼块
   `a 3×4 / b 2×5 / c 2×2 / d 1×5 / e 2×3 / f 1×4 / g 3×3 / h 2×4`，可旋转 90°，要铺满 64 格。
-  共 **88 关**，关卡答案来自用户提供的 `mp-game/question.js`（`levels.js` 只是 require 它）。
+  共 **88 关**，关卡答案来自用户提供的 `js/games/logicpuzzle/question.js`（`levels.js` 只是 require 它）。
 - **两种模式**（静音左边的圆形模式 FAB 切换，图标：闯关 `list-numbered` / 随机 `dice-5`；
   **切换时不要在游戏区下方弹「闯关模式 / 随机一局」文案**）：
   - **闯关模式**（默认）：按 `seqLevel` 顺序推进，胜利后「下一关」；
@@ -1065,7 +1065,7 @@ game.js
 
 - **所有** emoji / 扑克 / 麻将的**正面、背面、边框、圆角、牌面高度比例**统一走 [`js/core/cards.js`](js/core/cards.js) 的 `cards.draw()`；emoji 统一由 `drawEmoji()` 按卡片宽渲染（当前 `0.58w`），居中规则见上面「真机居中」（有 `actualBoundingBox` 的平台走老逻辑；只有拿不到 metrics 的 Android 真机走「em 中线 + 墨迹横向修正」）。游戏里不允许再写 `drawPoker` / `drawBack` / `drawMahjong` 或自定 emoji 字号。
 - 圆角统一为 `8`；扑克正面白底 + 左上/右下 rank + 中央花色；扑克背面白底 + 内虚线 + `mode-poker` 图标；emoji 背面统一主色 + 灯泡；三者尺寸比例统一由 `cards.ratio(mode)` 给出。
-- 麻将**正面直接画 PNG 雪碧图**（`images/mahjong-tiles.png`），但雪碧图本身没有透明圆角：必须先用 8px 圆角 `clip()` 裁切再 `drawImage`，否则会露出灰色方角。图片自带底色和描边，**绝不能**在外层再套米色圆角底或 1px 边框；只有图片未加载时才走 `#f7f4ee` + 8px 圆角降级。
+- 麻将**正面直接画 PNG 雪碧图**（`images/mahjong-tiles.jpg`），但雪碧图本身没有透明圆角：必须先用 8px 圆角 `clip()` 裁切再 `drawImage`，否则会露出灰色方角。图片自带底色和描边，**绝不能**在外层再套米色圆角底或 1px 边框；只有图片未加载时才走 `#f7f4ee` + 8px 圆角降级。
 - 麻将背面统一绿色斜纹 + 8px 圆角 + 内描边；不要每个游戏另画一套。
 - 新增牌面类型（如新的麻将牌/扑克牌）先扩展 `core/cards.js`，各游戏只传 item + mode，不直接碰 canvas 牌面细节。
 - 改完至少检查：对对碰、侦探、猎手、消除大师四种场景的 emoji / 扑克 / 麻将正反面，以及 2x2 / 3x3 / 4x4 尺寸下圆角和边框是否一致。
@@ -1286,7 +1286,7 @@ game.js
 
 - 构建：`python3 mp-game/scripts/build-icons.py`；数据来自 `@iconify-json/{carbon,mdi,dinkie-icons}`，与 web UnoCSS 同源。
 - 输出 `fonts/games-hub-icons.ttf` + `js/core/icon-glyphs.js`；`game.js` 中 `icons.init()` 调 `wx.loadFont('fonts/games-hub-icons.ttf')`。
-- 单色 UI 图标走 `icons.draw`；首页 25 个游戏图标全部来自 icon font（idea / bulb / calculator / counter / incognito / target / layers / calculator / numeric-3 / snake / link / sort-numeric-ascending-variant / tangram / mirror / down / crush / sudoku / sort / slide / mode-poker / mode-mahjong / alchemy / quesheng / legend / gambler），不要再手绘首页图标。彩色牌面仍用 `images/mahjong-tiles.png`，icon font 不能保留多色。
+- 单色 UI 图标走 `icons.draw`；首页 25 个游戏图标全部来自 icon font（idea / bulb / calculator / counter / incognito / target / layers / calculator / numeric-3 / snake / link / sort-numeric-ascending-variant / tangram / mirror / down / crush / sudoku / sort / slide / mode-poker / mode-mahjong / alchemy / quesheng / legend / gambler），不要再手绘首页图标。彩色牌面仍用 `images/mahjong-tiles.jpg`，icon font 不能保留多色。
 - `wx.loadFont` 失败必须回退：场景里的 home/help/backspace 都保留了文字/矢量兜底。
 
 ## 对对碰（`js/games/match/`）
@@ -1300,7 +1300,7 @@ game.js
   每对一个 `{ a, b, at }`，`update()` 里到点各自 `resolveMismatch(entry)`；
   **不要**再写回 `this.lock = true` —— 以前那样会把整盘锁 700ms，点击没反应、手感很卡
   （冒烟断言：不配对后 `lock === false`、立刻点第三张牌能生效、两对可同时排队、到点都翻回去）。
-- 麻将牌面：`images/mahjong-tiles.png` 由 `src/shared/mahjong-tiles.webp` 转成 PNG（真机 canvas 对 WebP 支持不稳），7 列 × 131×168 格；用 `wx.createImage()` 本地加载，失败时退化为文字牌面。
+- 麻将牌面：`images/mahjong-tiles.jpg` 由 `src/shared/mahjong-tiles.webp` 转成 JPEG（真机 canvas 对 WebP 支持不稳；原图无 alpha，JPEG 足够），7 列 × 131×168 格；用 `wx.createImage()` 本地加载，失败时退化为文字牌面。
 - 连击窗口 2500ms；配对成功 `playElimination()`；连击提示条和烟花落在棋盘上方提示带。胜利撒花与关灯游戏同一套左右礼炮，最高点按分数区反算。
 - 右下：mode FAB 循环牌面，help FAB 打开帮助；模式图标走 icon font（emoji / 扑克 / 麻将）。
 

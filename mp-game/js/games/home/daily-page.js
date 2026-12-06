@@ -5,6 +5,7 @@ const theme = require('../../core/theme');
 const i18n = require('../../core/i18n');
 const { t } = i18n;
 const icons = require('../../core/icons');
+const sticker = require('../../core/sticker');
 
 const SIDE = 16;
 const CARD_W = W - 32;
@@ -79,6 +80,7 @@ class DailyPage {
     const ease = o.ease == null ? 1 : o.ease;
     const interactive = !!o.interactive;
     const T = theme.tokens;
+    const C = sticker.colors();
     const dark = !!theme.dark;
     const L = this.layout();
     const data = this.data || {};
@@ -91,12 +93,12 @@ class DailyPage {
     c.globalAlpha = o.bgAlpha == null ? 1 : o.bgAlpha;
 
     // 底：页面底色（不透明，否则首页蜂窝会透上来，字看不清）+ 顶部一层淡淡暖色
-    c.fillStyle = T.bg;
+    c.fillStyle = C.cream;
     c.fillRect(0, 0, W, H);
     if (!this.topGrad || this.topGradDark !== dark) {
       this.topGrad = c.createLinearGradient(0, 0, 0, H * 0.55);
-      this.topGrad.addColorStop(0, dark ? 'rgba(224,150,80,0.14)' : 'rgba(255,214,170,0.5)');
-      this.topGrad.addColorStop(1, 'rgba(255,214,170,0)');
+      this.topGrad.addColorStop(0, dark ? 'rgba(255,211,107,0.10)' : 'rgba(255,226,236,0.58)');
+      this.topGrad.addColorStop(1, 'rgba(255,226,236,0)');
       this.topGradDark = dark;
     }
     c.fillStyle = this.topGrad;
@@ -106,10 +108,13 @@ class DailyPage {
 
     // ---- 标题 ----
     D.text(c, t('dailyTitle'), W / 2, L.top + 16, {
-      size: 20, weight: 'bold', color: T.text, align: 'center',
+      size: 20, weight: 'bold', color: C.ink, align: 'center',
     });
+    const titleW = D.measure(c, t('dailyTitle'), 20, 'bold');
+    D.fillRoundRect(c, W / 2 - 24, L.top + 27, 48, 4, 2, C.gold);
+    sticker.sparkle(c, W / 2 + titleW / 2 + 8, L.top + 13, 4, C.coral);
     D.text(c, t('dailySubtitle'), W / 2, L.top + 40, {
-      size: 10.5, color: T.muted, align: 'center',
+      size: 10.5, color: C.muted, align: 'center',
     });
     // 两个 chip：连续达成 / 本月达成
     const monthDone = data.thisMonthDone == null ? (month.doneCount || 0) : data.thisMonthDone;
@@ -122,9 +127,11 @@ class DailyPage {
     let cx = W / 2 - (widths[0] + widths[1] + 8) / 2;
     chips.forEach((s, i) => {
       const w = widths[i];
-      D.fillRoundRect(c, cx, L.top + 54, w, chipH, chipH / 2, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.045)');
+      D.fillRoundRect(c, cx + 1, L.top + 56, w, chipH, chipH / 2, C.shadow);
+      D.fillRoundRect(c, cx, L.top + 54, w, chipH, chipH / 2, i === 0 ? C.lemon : C.sky);
+      D.strokeRoundRect(c, cx + 1, L.top + 55, w - 2, chipH - 2, chipH / 2, C.border, 1.5);
       D.text(c, s, cx + w / 2, L.top + 54 + chipH / 2, {
-        size: 10, color: i === 0 ? (T.god || T.primary) : T.muted, align: 'center',
+        size: 10, weight: 'bold', color: i === 0 ? C.ink : C.muted, align: 'center',
       });
       cx += w + 8;
     });
@@ -138,7 +145,7 @@ class DailyPage {
     // 底部提示：紧贴月历卡下方（页面不再撑满，留给它自然的位置）
     const hintY = Math.min(H - SAFE_BOTTOM - 16, L.monthY + L.monthH + 18);
     D.text(c, t('dailyHint'), W / 2, hintY, {
-      size: 9.5, color: T.muted, align: 'center',
+      size: 9.5, color: C.muted, align: 'center',
     });
     c.restore();
 
@@ -156,35 +163,25 @@ class DailyPage {
 
   drawTodayCard(c, L, today, dark) {
     const T = theme.tokens;
+    const C = sticker.colors();
     const y = L.todayY;
     const x = SIDE;
     const w = CARD_W;
     const h = L.todayH;
-    // 卡片底：待完成淡青，已达成淡橙（呼应成就页的全达成配色）
-    const fill = today.done
-      ? (dark ? 'rgba(150,86,32,0.5)' : 'rgba(255,214,170,0.9)')
-      : (dark ? 'rgba(52,52,52,0.84)' : 'rgba(255,255,255,0.9)');
-    const stroke = today.done
-      ? (dark ? 'rgba(224,150,80,0.5)' : 'rgba(216,138,66,0.5)')
-      : (dark ? 'rgba(88,88,88,0.55)' : 'rgba(210,218,228,0.75)');
-    c.save();
-    c.shadowColor = T.cardShadow;
-    c.shadowBlur = 12;
-    c.shadowOffsetY = 2;
-    D.fillRoundRect(c, x, y, w, h, CARD_R, fill);
-    c.restore();
-    D.strokeRoundRect(c, x, y, w, h, CARD_R, stroke, 1);
+    // 待完成奶油底，已达成柠檬底；都是一张贴纸卡
+    sticker.card(c, x, y, w, h, CARD_R, today.done ? C.lemon : C.card, C, { shadow: 4, border: 2.2 });
+    sticker.tape(c, x + 32, y + 2, 44, 10, C, -0.13);
 
     // 标题行：今天的挑战 + 日期
-    D.text(c, t('dailyToday'), x + 16, y + 20, { size: 11, color: T.muted });
-    D.text(c, today.date || '', x + w - 16, y + 20, { size: 10, color: T.muted, align: 'right' });
+    D.text(c, t('dailyToday'), x + 16, y + 20, { size: 11, weight: 'bold', color: C.ink });
+    D.text(c, today.date || '', x + w - 16, y + 20, { size: 10, color: C.muted, align: 'right' });
 
     // 任务文案：最多两行
     const desc = today.desc || '';
     const lines = wrapText(c, desc, w - 32, 15);
     lines.slice(0, 2).forEach((line, i) => {
       D.text(c, line, x + 16, y + 46 + i * 21, {
-        size: 15, weight: 'bold', color: T.text,
+        size: 15, weight: 'bold', color: C.ink,
       });
     });
 
@@ -196,15 +193,13 @@ class DailyPage {
       ? `${t('dailyDone')}`
       : `${today.prog || 0}/${today.need || 1}`;
     const pw = D.measure(c, label, 10.5) + 24;
-    D.fillRoundRect(c, x + 16, pillY, pw, pillH, pillH / 2, ok
-      ? (dark ? 'rgba(79,158,116,0.88)' : 'rgba(143,211,175,0.92)')
-      : (dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'));
-    if (ok && !icons.draw(c, 'check-all', x + 16 + 11, pillY + pillH / 2, 10, dark ? '#ffffff' : T.primary)) {
-      D.circle(c, x + 16 + 11, pillY + pillH / 2, 3, dark ? '#ffffff' : T.primary);
+    D.fillRoundRect(c, x + 16, pillY, pw, pillH, pillH / 2, ok ? C.mint : C.cream);
+    D.strokeRoundRect(c, x + 17, pillY + 1, pw - 2, pillH - 2, pillH / 2, C.border, 1.4);
+    if (ok && !icons.draw(c, 'check-all', x + 16 + 11, pillY + pillH / 2, 10, C.ink)) {
+      D.circle(c, x + 16 + 11, pillY + pillH / 2, 3, C.ink);
     }
     D.text(c, label, x + 16 + (ok ? 20 : 12), pillY + pillH / 2, {
-      size: 10.5, weight: ok ? 'bold' : 'normal',
-      color: ok ? (dark ? '#ffffff' : T.primary) : T.muted,
+      size: 10.5, weight: 'bold', color: ok ? C.ink : C.muted,
     });
     // 右侧只在「未完成」时给进度条；已完成状态由左边那颗胶囊表达，不要重复写第二遍「已完成」
     if (!ok) {
@@ -221,12 +216,12 @@ class DailyPage {
 
   drawMonth(c, L, month, dark) {
     const T = theme.tokens;
+    const C = sticker.colors();
     const x = SIDE;
     const y = L.monthY;
     const w = CARD_W;
     const h = L.monthH;
-    D.fillRoundRect(c, x, y, w, h, CARD_R, dark ? 'rgba(52,52,52,0.7)' : 'rgba(255,255,255,0.86)');
-    D.strokeRoundRect(c, x, y, w, h, CARD_R, dark ? 'rgba(88,88,88,0.5)' : 'rgba(210,218,228,0.7)', 1);
+    sticker.card(c, x, y, w, h, CARD_R, C.card, C, { shadow: 4, border: 2.2 });
 
     // 切月：旧月向左/右滑出、新月从另一侧滑进来（裁在卡片内，卡片本身不动）
     const p = this.slideProgress();
@@ -248,6 +243,7 @@ class DailyPage {
   // 月历卡内容（标题 + 星期行 + 日期格）；dx 是整体横向偏移，alpha 用于切换时淡入淡出
   drawMonthBody(c, L, month, dark, dx, alpha) {
     const T = theme.tokens;
+    const C = sticker.colors();
     const w = CARD_W;
     const y = L.monthY;
     const off = dx || 0;
@@ -258,7 +254,7 @@ class DailyPage {
 
     // 月份标题（两侧箭头由 drawMonthArrows 画，保证在按钮后）
     D.text(c, month.title || '', W / 2 + off, y + 20, {
-      size: 13, weight: 'bold', color: T.text, align: 'center',
+      size: 13, weight: 'bold', color: C.ink, align: 'center',
     });
 
     // 星期行（周一起）
@@ -268,7 +264,7 @@ class DailyPage {
     const gx = SIDE + 12 + off;
     const wy = L.weekY;
     week.forEach((wd, i) => {
-      D.text(c, wd, gx + cellW * (i + 0.5), wy, { size: 9.5, color: T.muted, align: 'center' });
+      D.text(c, wd, gx + cellW * (i + 0.5), wy, { size: 9.5, color: C.muted, align: 'center' });
     });
 
     // 6 × 7 日期格（行高由 layout() 统一给，保证紧凑）
@@ -282,15 +278,16 @@ class DailyPage {
       const cx = gx + cellW * (col + 0.5);
       const cy = gTop + rowH * (row + 0.5);
       if (cell.done) {
-        D.circle(c, cx, cy, r, dark ? 'rgba(79,158,116,0.9)' : '#8fd3af');
+        D.circle(c, cx, cy, r, C.mint);
+        D.strokeRoundRect(c, cx - r, cy - r, r * 2, r * 2, r, C.border, 1.2);
         D.text(c, String(cell.day), cx, cy, {
-          size: 10, weight: 'bold', color: dark ? '#ffffff' : '#0f3d28', align: 'center',
+          size: 10, weight: 'bold', color: C.ink, align: 'center',
         });
         return;
       }
       if (cell.isToday) {
         c.save();
-        c.strokeStyle = T.god || T.primary;
+        c.strokeStyle = C.coral;
         c.lineWidth = 1.4;
         c.beginPath();
         c.arc(cx, cy, r + 1.5, 0, Math.PI * 2);
@@ -298,11 +295,11 @@ class DailyPage {
         c.restore();
       }
       if (cell.tried) {
-        D.circle(c, cx, cy, r, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.04)');
+        D.circle(c, cx, cy, r, C.lilac);
       }
       D.text(c, String(cell.day), cx, cy, {
         size: 10,
-        color: cell.isFuture ? (dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)') : T.text,
+        color: cell.isFuture ? C.muted : C.ink,
         align: 'center',
       });
     });
@@ -311,17 +308,19 @@ class DailyPage {
 
   drawMonthArrows(c, L, month, dark, interactive) {
     const T = theme.tokens;
+    const C = sticker.colors();
     const drawArrow = (rect, dir) => {
       if (!rect) return;
       const cx = rect.x + rect.w / 2;
       const cy = rect.y + rect.h / 2;
       const enabled = dir < 0 ? month.canPrev !== false : !!month.canNext;
-      const color = enabled ? T.text : (dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.18)');
+      const color = enabled ? C.ink : C.muted;
       c.save();
       c.globalAlpha = c.globalAlpha * (interactive ? 1 : 0.6);
       if (enabled) {
-        D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, 9,
-          dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.045)');
+        D.fillRoundRect(c, rect.x + 1, rect.y + 2, rect.w, rect.h, 9, C.shadow);
+        D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, 9, C.lemon);
+        D.strokeRoundRect(c, rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2, 9, C.border, 1.5);
       }
       c.strokeStyle = color;
       c.lineWidth = 1.8;

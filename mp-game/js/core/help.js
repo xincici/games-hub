@@ -7,6 +7,39 @@ const blur = require('./blur');
 const icons = require('./icons');
 
 const { t } = i18n;
+
+const STICKER_LIGHT = {
+  ink: '#3F3548', muted: '#7C6D86', card: '#FFFDF7', cream: '#FFF6DF',
+  border: '#4E4259', shadow: '#D8C5B2', tape: 'rgba(255,255,255,0.62)',
+  sky: '#DFF4FF', pink: '#FFE2EC', lemon: '#FFF1B6', mint: '#DDF7E8', lilac: '#EDE3FF',
+  green: '#43B58B', coral: '#FF7E6B', gold: '#F5B94D', white: '#FFFFFF',
+};
+const STICKER_DARK = {
+  ink: '#FFF7EA', muted: '#C8BADB', card: '#332D47', cream: '#29243A',
+  border: '#8C7DA6', shadow: '#171324', tape: 'rgba(255,255,255,0.10)',
+  sky: '#30475A', pink: '#594251', lemon: '#5B5336', mint: '#2F5043', lilac: '#453D5D',
+  green: '#72E0B0', coral: '#FF9B8C', gold: '#FFD36B', white: '#FFFFFF',
+};
+function stickers() { return theme.dark ? STICKER_DARK : STICKER_LIGHT; }
+function stickerCard(c, x, y, w, h, r, fill, C, opts) {
+  const o = opts || {};
+  const off = o.shadow == null ? 5 : o.shadow;
+  if (off > 0) D.fillRoundRect(c, x + 1, y + off, w, h, r, C.shadow);
+  D.fillRoundRect(c, x, y, w, h, r, fill);
+  D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, o.border || 2.4);
+}
+function stickerSparkle(c, x, y, s, color) {
+  c.save();
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.2, s * 0.24);
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x - s, y); c.lineTo(x + s, y);
+  c.moveTo(x, y - s); c.lineTo(x, y + s);
+  c.stroke();
+  c.restore();
+}
+
 const states = new WeakMap();
 
 // 毛玻璃：把画面缩到 1/2，再在像素上做两遍可分离盒式模糊（≈ 高斯），最后放大 2 倍画回来。
@@ -186,6 +219,7 @@ function draw(c, scene) {
   s.open = target > 0;
 
   const T = theme.tokens;
+  const C = scene ? stickers() : null;
   const x = 16;
   const w = W - 32;
   const h = Math.round(H * 0.5);
@@ -206,16 +240,34 @@ function draw(c, scene) {
   // 圆内先铺毛玻璃（下采样再放大 = 模糊），再盖上面板
   drawFrostedBackdrop(c, s);
   c.globalAlpha = Math.min(1, Math.max(0, (ease - 0.15) / 0.6));
-  D.card(c, x, y, w, h, T);
+  if (C) {
+    stickerCard(c, x, y, w, h, 18, C.cream, C, { shadow: 5, border: 2.6 });
+    c.save();
+    c.translate(x + 34, y + 2);
+    c.rotate(-0.12);
+    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
+    c.restore();
+    stickerSparkle(c, x + w - 26, y + 20, 5, C.gold);
+  } else {
+    D.card(c, x, y, w, h, T);
+  }
 
   // 顶部问号 + 「帮助」作为一个整体居中。
   const title = t('helpTitle');
   const tw = D.measure(c, title, 16, 'bold');
   const groupW = 20 + 8 + tw;
   const gx = W / 2 - groupW / 2;
-  D.text(c, '?', gx + 10, y + 28, { size: 22, weight: 'bold', color: T.primary, align: 'center' });
-  D.text(c, title, gx + 28 + tw / 2, y + 28, { size: 16, weight: 'bold', color: T.text, align: 'center' });
-  D.line(c, x + 20, y + 50, x + w - 20, y + 50, T.border, 1);
+  if (C) {
+    D.circle(c, gx + 10, y + 28, 13, C.lemon);
+    D.strokeRoundRect(c, gx - 2, y + 16, 24, 24, 12, C.border, 1.5);
+    D.text(c, '?', gx + 10, y + 28, { size: 20, weight: 'bold', color: C.ink, align: 'center' });
+    D.text(c, title, gx + 28 + tw / 2, y + 28, { size: 16, weight: 'bold', color: C.ink, align: 'center' });
+    D.line(c, x + 20, y + 50, x + w - 20, y + 50, C.border, 1.5);
+  } else {
+    D.text(c, '?', gx + 10, y + 28, { size: 22, weight: 'bold', color: T.primary, align: 'center' });
+    D.text(c, title, gx + 28 + tw / 2, y + 28, { size: 16, weight: 'bold', color: T.text, align: 'center' });
+    D.line(c, x + 20, y + 50, x + w - 20, y + 50, T.border, 1);
+  }
 
   const contentTop = y + 66;
   const contentBottom = y + h - 62;
@@ -239,12 +291,12 @@ function draw(c, scene) {
     b.lines.forEach((line, k) => {
       if (ly > contentTop - lineH && ly < contentBottom + lineH) {
         if (b.kind === 'head') {
-          D.text(c, line, x + 20, ly, { size: 15, weight: 'bold', color: T.primary });
+          D.text(c, line, x + 20, ly, { size: 15, weight: 'bold', color: C ? C.green : T.primary });
         } else if (b.kind === 'bullet') {
-          if (k === 0) D.circle(c, x + 24, ly, 2, T.primary);
-          D.text(c, line, x + 20 + b.indent, ly, { size: 13, color: T.text });
+          if (k === 0) D.circle(c, x + 24, ly, 2, C ? C.coral : T.primary);
+          D.text(c, line, x + 20 + b.indent, ly, { size: 13, color: C ? C.ink : T.text });
         } else {
-          D.text(c, line, x + 20, ly, { size: 13, color: T.text });
+          D.text(c, line, x + 20, ly, { size: 13, color: C ? C.ink : T.text });
         }
       }
       ly += lineH;
@@ -255,16 +307,23 @@ function draw(c, scene) {
   if (s.max > 0) {
     const railH = Math.max(22, viewH * viewH / Math.max(viewH, total));
     const railY = contentTop + (viewH - railH) * (s.scroll / s.max);
-    D.fillRoundRect(c, x + w - 5, railY, 2, railH, 1, T.border);
+    D.fillRoundRect(c, x + w - 5, railY, 2, railH, 1, C ? C.border : T.border);
   }
 
   const closeText = i18n.lang === 'cn' ? '好的，明白' : 'OK, Got it';
   const bw = Math.min(148, Math.max(104, D.measure(c, closeText, 13, 'bold') + 30));
   // 统一右对齐到面板内边距（20px）。
   const bx = x + w - 20 - bw;
-  const by = y + h - 42;
-  D.fillRoundRect(c, bx, by, bw, 30, 8, T.primary);
-  D.text(c, closeText, bx + bw / 2, by + 15, { size: 13, weight: 'bold', color: '#fff', align: 'center' });
+  const by = y + h - (C ? 44 : 42);
+  if (C) {
+    D.fillRoundRect(c, bx + 1, by + 3, bw, 32, 9, C.shadow);
+    D.fillRoundRect(c, bx, by, bw, 32, 9, C.lemon);
+    D.strokeRoundRect(c, bx + 1, by + 1, bw - 2, 30, 9, C.border, 2);
+    D.text(c, closeText, bx + bw / 2, by + 16, { size: 13, weight: 'bold', color: C.ink, align: 'center' });
+  } else {
+    D.fillRoundRect(c, bx, by, bw, 30, 8, T.primary);
+    D.text(c, closeText, bx + bw / 2, by + 15, { size: 13, weight: 'bold', color: '#fff', align: 'center' });
+  }
 
   // 关闭 ✕：画在帮助 FAB 那一格（和首页设置面板同款：圆形底 + 阴影 + 图标，随圆形淡入）
   const fr = fabRect(scene);
@@ -276,12 +335,13 @@ function draw(c, scene) {
   c.shadowColor = 'rgba(0,0,0,0.12)';
   c.shadowBlur = 10;
   c.shadowOffsetY = 2;
-  D.circle(c, fcx, fcy, fr.w / 2, T.card);
+  D.circle(c, fcx, fcy, fr.w / 2, C ? C.lemon : T.card);
   c.restore();
   c.save();
   c.globalAlpha = closeAlpha;
-  if (!icons.draw(c, 'close', fcx, fcy, Math.round(fr.w * 0.42), T.text)) {
-    D.text(c, '×', fcx, fcy, { size: Math.round(fr.w * 0.5), color: T.text, align: 'center' });
+  if (C) D.strokeRoundRect(c, fcx - fr.w / 2, fcy - fr.w / 2, fr.w, fr.w, fr.w / 2, C.border, 2);
+  if (!icons.draw(c, 'close', fcx, fcy, Math.round(fr.w * 0.42), C ? C.ink : T.text)) {
+    D.text(c, '×', fcx, fcy, { size: Math.round(fr.w * 0.5), color: C ? C.ink : T.text, align: 'center' });
   }
   c.restore();
   c.restore();   // 结束圆形裁剪
@@ -292,7 +352,7 @@ function draw(c, scene) {
   }
   if (s.anim >= 1) {
     scene.addButton('help-mask', 0, 0, W, H, () => { scene.helpOpen = false; });
-    scene.addButton('help-ok', bx, by, bw, 30, () => { scene.helpOpen = false; });
+    scene.addButton('help-ok', bx, by, bw, C ? 32 : 30, () => { scene.helpOpen = false; });
   }
 }
 

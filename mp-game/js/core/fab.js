@@ -5,6 +5,7 @@ const theme = require('./theme');
 const D = require('./draw');
 const icons = require('./icons');
 const audio = require('./audio');
+const sticker = require('./sticker');
 
 const GAP = 8;            // 相邻 FAB 之间的间距
 const MUTE_ID = 'fab-mute';
@@ -38,18 +39,20 @@ function kindOfId(id) {
 function draw(scene, c, rect, opts) {
   const T = theme.tokens;
   const o = opts || {};
+  const C = sticker.colors();
+  const kind = o.kind || kindOfId(o.id);
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
   const r = rect.w / 2;
-  const color = o.color || T.primary;
-  c.save();
-  c.shadowColor = 'rgba(0,0,0,0.12)';
-  c.shadowBlur = 10;
-  c.shadowOffsetY = 2;
-  D.circle(c, cx, cy, r, T.card);
-  c.restore();
+  const fill = kind === 'help' ? C.lemon
+    : kind === 'mute' ? C.sky
+      : kind === 'mode' ? C.lilac
+        : kind === 'share' ? C.pink
+          : C.card;
+  D.circle(c, cx + 1, cy + 3, r, C.shadow);
+  D.circle(c, cx, cy, r, fill);
   // 边框贴着按钮边缘（线宽 2 → 覆盖 r-2..r），看起来是按钮自己的边，不是外加的一圈
-  const border = o.border || borderOf(o.kind || kindOfId(o.id));
+  const border = o.border || borderOf(kind);
   if (border) {
     c.save();
     c.strokeStyle = border;
@@ -59,11 +62,12 @@ function draw(scene, c, rect, opts) {
     c.stroke();
     c.restore();
   }
+  const iconColor = o.color || (kind === 'help' ? C.ink : border || C.ink);
   const iconSize = o.iconSize || Math.round(rect.w * 0.52);
   // icon: false → 由调用方自己画图标（例如分享按钮要画向量图标）
-  if (o.icon !== false && (!o.icon || !icons.draw(c, o.icon, cx, cy, iconSize, color))) {
+  if (o.icon !== false && (!o.icon || !icons.draw(c, o.icon, cx, cy, iconSize, iconColor))) {
     D.text(c, o.fallback || '?', cx, cy, {
-      size: o.fallbackSize || Math.round(rect.w * 0.48), weight: 'bold', color, align: 'center',
+      size: o.fallbackSize || Math.round(rect.w * 0.48), weight: 'bold', color: iconColor, align: 'center',
     });
   }
   if (o.id && o.onTap) scene.addButton(o.id, rect.x, rect.y, rect.w, rect.h, o.onTap);
