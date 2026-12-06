@@ -443,7 +443,7 @@ class SudokuScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const half = this.cw / 2;
     D.divider(c, this.cx + half, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     // 最佳用时（空值占位 --:--）

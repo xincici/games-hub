@@ -706,7 +706,7 @@ class AlchemyScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const cols = 4;
     const colW = this.cw / cols;
     const labels = [t('alchemy.level'), t('alchemy.left'), t('alchemy.score'), t('alchemy.target')];

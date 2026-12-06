@@ -637,17 +637,17 @@ function resultPanel(c, scene, top, height, opts) {
   const radius = o.radius != null ? o.radius : 14;
   const rect = panelRect(scene, top, height, o);
   if (o.color) {
+    D.fillRoundRect(c, rect.x + 1, rect.y + 4, rect.w, rect.h, radius, C.shadow);
     D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, o.color);
-    if (o.stroke) D.strokeRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, theme.tokens.border, 1);
+    D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, radius, C.border, 3);
   } else {
     // 保留旧版 overlay 填充：部分游戏的冒烟断言会用它来确认遮罩严格贴合记录区。
     D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, theme.tokens.overlay);
-    sticker.card(c, rect.x, rect.y, rect.w, rect.h, radius, C.cream, C, { shadow: 5, border: 2.6 });
-    if (rect.h > 80) {
-      sticker.tape(c, rect.x + 34, rect.y + 2, 46, 10, C, -0.12);
-      sticker.sparkle(c, rect.x + 20, rect.y + 56, 4, C.coral);
-    }
+    sticker.card(c, rect.x, rect.y, rect.w, rect.h, radius, C.cream, C, { shadow: 5, border: 3 });
   }
+  // 所有胜利 / 失败遮罩统一：左上角手账胶带 + 一颗小星星。
+  sticker.tape(c, rect.x + 32, rect.y + 2, 44, 10, C, -0.12);
+  sticker.sparkle(c, rect.x + 20, rect.y + 56, 4, C.coral);
   if (o.share !== false) {
     drawResultChip(c, scene, { x: rect.x + rect.w - 10 - 96, y: rect.y + 10, w: 96, h: 28 },
       { filled: true, label: t('app.shareCta') });

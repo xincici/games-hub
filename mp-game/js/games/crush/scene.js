@@ -1068,7 +1068,7 @@ class CrushScene extends Scene {
     const T = theme.tokens;
     const now = this.now;
     const q = this.cw / 4;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const shown = Math.round(this.scoreValue());
     const lowMoves = this.phase === PLAY && this.moves <= 3;
     const stats = [

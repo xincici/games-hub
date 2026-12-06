@@ -742,7 +742,7 @@ class SortScene extends Scene {
   }
 
   drawScore(c, T, piles) {
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const third = this.cw / 3;
     D.divider(c, this.cx + third, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     D.divider(c, this.cx + third * 2, this.scoreY + this.scoreH / 2, 24, T.border, 1);

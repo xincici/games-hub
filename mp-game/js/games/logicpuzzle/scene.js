@@ -859,7 +859,7 @@ class LogicPuzzleScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const stats = this.mode === 'random'
       ? [
         [t('logicpuzzle.bestStreak'), String(this.bestStreak)],

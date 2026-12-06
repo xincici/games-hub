@@ -758,7 +758,7 @@ class LegendScene extends Scene {
 
   drawStats(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const cells = [
       [t('legend.best'), String(this.best), T.text],
       [t('legend.score'), String(Math.round(scorefly.shown(this.scoreAnim, this.now))), T.primary],

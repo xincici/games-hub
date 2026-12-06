@@ -358,7 +358,7 @@ class ThreeScene extends Scene {
   }
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const third = this.cw / 3;
     [['three.bestScore', String(this.best)], ['three.nextLabel', String(this.next)], ['three.score', String(this.score)]].forEach(([k, v], i) => {
       if (i) D.divider(c, this.cx + third * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);

@@ -823,15 +823,7 @@ class TttScene extends Scene {
     });
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
-    // 贴纸边框 + 左上胶带
-    D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, 20, C.border, 3);
-    c.save();
-    c.translate(rect.x + 34, rect.y + 2);
-    c.rotate(-0.12);
-    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
-    c.restore();
-    stickerSparkle(c, rect.x + 22, rect.y + 55, 4, lost ? C.coral : C.gold);
-    stickerSparkle(c, rect.x + rect.w - 20, cy + 28, 4, lost ? C.pink : C.sky);
+    // 边框 / 胶带由 share.resultPanel 统一画。
 
     let title;
     let titleFill;

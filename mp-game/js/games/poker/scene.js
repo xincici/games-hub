@@ -739,7 +739,7 @@ class PokerScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const w1 = this.cw * 0.33;
     const w2 = this.cw * 0.33;
     const w3 = this.cw - w1 - w2;

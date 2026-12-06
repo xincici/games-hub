@@ -574,7 +574,7 @@ class MatchScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const statW = this.cw / 3;
     const stats = [
       [t('match.bestLevel'), this.best],

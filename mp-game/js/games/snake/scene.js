@@ -429,7 +429,7 @@ class SnakeScene extends Scene {
   drawScore(c) {
     const T = theme.tokens;
     const now = Date.now();
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const q = this.cw / 3;
     const comboShown = this.combo > 0 ? `×${Math.min(COMBO_MAX, this.combo)}` : '--';
     const stats = [

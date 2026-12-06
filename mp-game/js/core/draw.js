@@ -126,6 +126,17 @@ function card(c, x, y, w, h, tokens, radius) {
   strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, 2);
 }
 
+// 分数区专用的贴纸卡：和井字棋一样，左上角有一小段手账胶带。
+function scoreCard(c, x, y, w, h, tokens, radius) {
+  card(c, x, y, w, h, tokens, radius);
+  const C = stickerPalette.colors();
+  c.save();
+  c.translate(x + 30, y + 2);
+  c.rotate(-0.12);
+  fillRoundRect(c, -22, -5, 44, 10, 3, C.tape);
+  c.restore();
+}
+
 function circle(c, x, y, r, fill) {
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
@@ -210,6 +221,7 @@ module.exports = {
   text,
   measure,
   card,
+  scoreCard,
   circle,
   line,
   rgba,

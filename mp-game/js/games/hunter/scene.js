@@ -332,7 +332,7 @@ class HunterScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const third = this.cw / 3;
     const stats = [[t('hunter.bestScore'), this.best || '--'], [t('hunter.levelLabel'), this.level + 1], [t('hunter.livesLabel'), '']];
     stats.forEach(([label, value], i) => {

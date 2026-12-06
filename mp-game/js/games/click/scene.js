@@ -593,14 +593,7 @@ class ClickScene extends Scene {
     });
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
-    D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, 20, C.border, 3);
-    c.save();
-    c.translate(rect.x + 34, rect.y + 2);
-    c.rotate(-0.12);
-    D.fillRoundRect(c, -23, -5, 46, 10, 3, C.tape);
-    c.restore();
-    stickerSparkle(c, rect.x + 22, rect.y + 55, 4, lost ? C.coral : C.gold);
-    stickerSparkle(c, rect.x + rect.w - 20, cy + 28, 4, lost ? C.pink : C.sky);
+    // 边框 / 胶带由 share.resultPanel 统一画。
     const titleText = `${lost ? '👻' : '🎉'} ${lost ? t('click.tipLost') : t('click.tipWin')}`;
     const tw = Math.min(rect.w - 28, D.measure(c, titleText, 18, 'bold') + 36);
     const th = 34;
@@ -702,30 +695,29 @@ class ClickScene extends Scene {
     const h = this.undoH;
     stickerCard(c, this.undoX, this.undoY, this.undoW, h, 14, C.card, C, { shadow: 4, border: 2 });
     const half = this.undoW / 2;
+    D.divider(c, this.undoX + half, this.undoY + h / 2, 24, C.border, 1);
     const canUndo = this.logic.undoIndex >= 0 && this.logic.result === GAMING && !this.autoplaying;
     const canRedo = this.logic.undoIndex < this.logic.userOpts.length - 1 && this.logic.result === GAMING && !this.autoplaying;
-    this.drawUndoButton(c, this.undoX + 3, this.undoY + 5, half - 6, h - 10, 'undo', '↶', t('click.undo'), canUndo, C.sky, () => this.undo());
-    this.drawUndoButton(c, this.undoX + half + 3, this.undoY + 5, half - 6, h - 10, 'redo', '↷', t('click.redo'), canRedo, C.pink, () => this.redo());
+    this.drawUndoItem(c, this.undoX, half, 'undo', '↶', t('click.undo'), canUndo, () => this.undo());
+    this.drawUndoItem(c, this.undoX + half, half, 'redo', '↷', t('click.redo'), canRedo, () => this.redo());
   }
 
-  drawUndoButton(c, x, y, w, h, iconKey, fallbackIcon, label, enabled, fill, onTap) {
+  drawUndoItem(c, x, w, iconKey, fallbackIcon, label, enabled, onTap) {
     const C = stickers();
-    const cy = y + h / 2;
-    D.fillRoundRect(c, x, y, w, h, 9, enabled ? fill : C.card);
-    if (enabled) D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 9, C.border, 1.5);
-    const labelW = D.measure(c, label, 12.5, 'bold');
-    const groupW = 18 + 6 + labelW;
-    const start = x + (w - groupW) / 2;
+    const cy = this.undoY + this.undoH / 2;
+    const lw = D.measure(c, label, 12.5, 'bold');
+    const groupW = 18 + 6 + lw;
+    const gx = x + (w - groupW) / 2;
     c.save();
-    c.globalAlpha = enabled ? 1 : 0.35;
-    if (!icons.draw(c, iconKey, start + 9, cy, 18, C.ink)) {
-      D.text(c, fallbackIcon, start + 9, cy, { size: 18, weight: 'bold', color: C.ink, align: 'center' });
+    c.globalAlpha = enabled ? 1 : 0.4;
+    if (!icons.draw(c, iconKey, gx + 9, cy, 18, C.ink)) {
+      D.text(c, fallbackIcon, gx + 9, cy, { size: 18, weight: 'bold', color: C.ink, align: 'center' });
     }
-    D.text(c, label, start + 18 + 6 + labelW / 2, cy, {
+    D.text(c, label, gx + 18 + 6 + lw / 2, cy, {
       size: 12.5, weight: 'bold', color: C.ink, align: 'center',
     });
     c.restore();
-    if (enabled) this.addButton('undo-' + label, x, y, w, h, onTap);
+    if (enabled) this.addButton('undo-' + label, x, this.undoY, w, this.undoH, onTap);
   }
 
   drawFab(c) {

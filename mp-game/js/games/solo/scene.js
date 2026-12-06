@@ -550,7 +550,7 @@ class SoloScene extends Scene {
   }
 
   drawScore(c, T) {
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const statW = this.cw / 3;
     const stats = [
       [t('solo.bestStreak'), this.best],

@@ -675,7 +675,7 @@ class MahjongScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const levelMode = this.mode === MODE_LEVEL;
     const stats = levelMode
       ? [

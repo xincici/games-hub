@@ -452,7 +452,7 @@ class DetectiveScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const third = this.cw / 3;
     const stats = [[t('detective.bestScore'), this.best || '--'], [t('detective.levelLabel'), this.level + 1], [t('detective.livesLabel'), '']];
     stats.forEach(([label, value], i) => {

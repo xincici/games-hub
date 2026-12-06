@@ -913,7 +913,7 @@ class SlideScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const third = this.cw / 3;
     const urgent = this.phase === PLAY && this.timeLeft <= 15;
     const stats = [

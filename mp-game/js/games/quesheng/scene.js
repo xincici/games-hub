@@ -906,7 +906,7 @@ class QueshengScene extends Scene {
   }
 
   drawScore(c, T) {
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const left = this.countTiles();
     const cleared = HAND_TILES - left;
     const q = this.cw / 3;

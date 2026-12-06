@@ -334,7 +334,7 @@ class MasterScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.card(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
     const q = this.cw / 4;
     const comboText = this.combo > 0 ? `×${Math.min(5, this.combo)}` : '--';
     const stats = [
