@@ -332,11 +332,10 @@ class HunterScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const third = this.cw / 3;
     const stats = [[t('hunter.bestScore'), this.best || '--'], [t('hunter.levelLabel'), this.level + 1], [t('hunter.livesLabel'), '']];
     stats.forEach(([label, value], i) => {
-      if (i) D.divider(c, this.cx + third * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       D.text(c, label, this.cx + third * (i + 0.5), this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });
       D.text(c, String(value), this.cx + third * (i + 0.5), this.scoreY + 48, { size: 22, weight: 'bold', color: T.text, align: 'center' });
     });

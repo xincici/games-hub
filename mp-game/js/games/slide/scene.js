@@ -913,7 +913,7 @@ class SlideScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const third = this.cw / 3;
     const urgent = this.phase === PLAY && this.timeLeft <= 15;
     const stats = [
@@ -923,7 +923,6 @@ class SlideScene extends Scene {
     ];
     stats.forEach((stat, i) => {
       const x = this.cx + third * (i + 0.5);
-      if (i) D.divider(c, this.cx + third * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       D.text(c, stat[0], x, this.scoreY + 24, { size: 11, color: T.muted, align: 'center' });
       if (stat[2]) {
         // 倒计时统一走沙漏

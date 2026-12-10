@@ -452,11 +452,10 @@ class DetectiveScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const third = this.cw / 3;
     const stats = [[t('detective.bestScore'), this.best || '--'], [t('detective.levelLabel'), this.level + 1], [t('detective.livesLabel'), '']];
     stats.forEach(([label, value], i) => {
-      if (i) D.divider(c, this.cx + third * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       D.text(c, label, this.cx + third * (i + 0.5), this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });
       D.text(c, String(value), this.cx + third * (i + 0.5), this.scoreY + 48, { size: 22, weight: 'bold', color: T.text, align: 'center' });
     });
@@ -596,9 +595,8 @@ class DetectiveScene extends Scene {
       if (this.phase !== LOST && !this.resultVisible()) return;
       const T = theme.tokens;
       const r = this.resultRect(c);
-      // 面板：整宽遮罩 + 细描边，看起来是一张「结算卡」，不再像棋盘上的一块补丁
-      D.fillRoundRect(c, r.x, r.y, r.w, r.h, 16, T.overlay);
-      D.strokeRoundRect(c, r.x, r.y, r.w, r.h, 16, T.border, 1);
+      // 和井字棋 / 关灯同一套贴纸结算面板：奶油半透明底 + 粗描边 + 胶带 + 分享戳。
+      share.resultPanel(c, this, r.y, r.h, { x: r.x, w: r.w, radius: 16 });
       const cx = r.x + r.w / 2;
       const cy = r.y + r.h / 2;
       if (this.phase === WON) {
@@ -616,9 +614,7 @@ class DetectiveScene extends Scene {
         const bw = resultButton.width(c, label);
         resultButton.draw(c, this, label, 'replay', cx - bw / 2, cy + 18, { id: 'result-replay', onTap: () => this.retryLevel() });
       }
-      // 分享入口：结算面板自己的右上角（屏幕右上角被微信胶囊盖着，不能放那儿）
-      share.drawResultChip(c, this, { x: r.x + r.w - 10 - 96, y: r.y + 10, w: 96, h: 28 },
-        { filled: true, label: t('app.shareCta') });
+      // 分享入口由 share.resultPanel 统一画在面板右上角。
       this.lock = true;
     }
   button(c, x, y, w, h, label, kind, onTap) {

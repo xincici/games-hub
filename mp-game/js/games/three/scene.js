@@ -358,16 +358,18 @@ class ThreeScene extends Scene {
   }
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const third = this.cw / 3;
     [['three.bestScore', String(this.best)], ['three.nextLabel', String(this.next)], ['three.score', String(this.score)]].forEach(([k, v], i) => {
-      if (i) D.divider(c, this.cx + third * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       D.text(c, t(k), this.cx + third * (i + 0.5), this.scoreY + 24, { size: 11, color: T.muted, align: 'center' });
       if (i === 1) {
         const nx = this.cx + third * 1.5, ny = this.scoreY + 48;
+        const value = String(this.next);
+        let fs = 15;
+        while (fs > 10 && D.measure(c, value, fs, 'bold') > 22) fs -= 1;
         const [bg, fg] = COLORS[Math.min(6144, this.next)] || COLORS[6144];
-        D.fillRoundRect(c, nx - 16, ny - 16, 32, 32, 7, bg);
-        D.text(c, String(this.next), nx, ny, { size: 16, weight: 'bold', color: fg, align: 'center' });
+        D.fillRoundRect(c, nx - 14, ny - 14, 28, 28, 6, bg);
+        D.text(c, value, nx, ny, { size: fs, weight: 'bold', color: fg, align: 'center' });
       } else {
         D.text(c, v, this.cx + third * (i + 0.5), this.scoreY + 48, { size: 22, weight: 'bold', color: i === 2 ? T.primary : T.text, align: 'center' });
       }

@@ -183,7 +183,7 @@ class TttScene extends Scene {
     this.scoreY = this.top + this.headerH + 12;
     this.scoreH = 72;
     this.optY = this.scoreY + this.scoreH + 14;
-    this.optH = 62;
+    this.optH = 72;
     const boardTop = this.optY + this.optH + 14;
     const reserve = SAFE_BOTTOM + 92;
     const availH = Math.max(170, H - boardTop - reserve);
@@ -485,7 +485,7 @@ class TttScene extends Scene {
         [t('ttt.clicks'), this.clicks],
       ];
     const pad = 8;
-    const gap = 6;
+    const gap = 8;
     const chipW = (this.cw - pad * 2 - gap * 2) / 3;
     const chipH = this.scoreH - 20;
     const fills = [C.lemon, C.sky, C.pink];

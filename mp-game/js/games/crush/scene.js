@@ -1068,7 +1068,7 @@ class CrushScene extends Scene {
     const T = theme.tokens;
     const now = this.now;
     const q = this.cw / 4;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 4);
     const shown = Math.round(this.scoreValue());
     const lowMoves = this.phase === PLAY && this.moves <= 3;
     const stats = [
@@ -1078,7 +1078,6 @@ class CrushScene extends Scene {
       [t('crush.targetLabel'), String(this.conf.target), T.text],
     ];
     stats.forEach(([label, value, color], i) => {
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       const x = this.cx + q * (i + 0.5);
       D.text(c, label, x, this.scoreY + 23, { size: 10.5, color: T.muted, align: 'center' });
       let scale = 1;

@@ -675,7 +675,7 @@ class MahjongScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, this.mode === MODE_LEVEL ? 4 : 3);
     const levelMode = this.mode === MODE_LEVEL;
     const stats = levelMode
       ? [
@@ -692,7 +692,6 @@ class MahjongScene extends Scene {
     const q = this.cw / stats.length;
     stats.forEach(([label, value, color], i) => {
       // 卡片内竖分隔线统一 24px、垂直居中（PITFALLS #37）
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       D.text(c, label, this.cx + q * (i + 0.5), this.scoreY + 23, {
         size: stats.length > 3 ? 10.5 : 11, color: T.muted, align: 'center',
       });

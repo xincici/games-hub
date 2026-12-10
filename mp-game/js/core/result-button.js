@@ -41,6 +41,11 @@ function draw(c, scene, label, kind, x, y, opts) {
   D.fillRoundRect(c, x + 1, y + 3, w, h, 8, C.shadow);
   D.fillRoundRect(c, x, y, w, h, 8, primary ? C.lemon : C.pink);
   D.strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, 8, C.border, 2);
+  // 糖果按钮顶部高光，和井字棋 / 关灯的结算按钮同款。
+  c.save();
+  c.globalAlpha = 0.5;
+  D.fillRoundRect(c, x + 8, y + 4, Math.max(0, w - 16), 5, 2.5, C.white);
+  c.restore();
   const fg = C.ink;
   const iconSize = Math.min(ICON, h - 10);
   const textW = D.measure(c, text, SIZE, FONT_WEIGHT);

@@ -334,7 +334,7 @@ class MasterScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 4);
     const q = this.cw / 4;
     const comboText = this.combo > 0 ? `×${Math.min(5, this.combo)}` : '--';
     const stats = [
@@ -344,7 +344,6 @@ class MasterScene extends Scene {
       [t('master.combo'), comboText, this.combo >= 2 ? T.god : T.muted],
     ];
     stats.forEach(([label, value, color], i) => {
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 20, T.border, 1);
       const x = this.cx + q * (i + 0.5);
       D.text(c, label, x, this.scoreY + 24, { size: 10.5, color: T.muted, align: 'center' });
       let size = 20;

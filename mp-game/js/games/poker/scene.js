@@ -739,13 +739,11 @@ class PokerScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const w1 = this.cw * 0.33;
     const w2 = this.cw * 0.33;
     const w3 = this.cw - w1 - w2;
     const midY = this.scoreY + this.scoreH / 2;
-    D.divider(c, this.cx + w1, midY, 24, T.border, 1);
-    D.divider(c, this.cx + w1 + w2, midY, 24, T.border, 1);
     this.drawStat(c, this.cx + w1 / 2, w1 - 12, t('poker.total'), this.fmtMoney(this.total), this.totalPulseAt);
     this.drawStat(c, this.cx + w1 + w2 / 2, w2 - 12, t('poker.bonus'), this.fmtMoney(this.bonus), this.bonusPulseAt);
     this.drawBet(c, this.cx + w1 + w2, w3);
@@ -964,18 +962,12 @@ class PokerScene extends Scene {
   drawTableOverlay(c) {
     if (this.stage !== GUESS && this.stage !== LOSE && this.stage !== GUESS_LOSE) return;
     const T = theme.tokens;
-    c.save();
-    D.roundRect(c, this.cx, this.cardsY, this.cw, this.cardsH, 14);
-    c.clip();
-    c.fillStyle = T.overlay;
-    c.fillRect(this.cx, this.cardsY, this.cw, this.cardsH);
-    c.restore();
-    const cx = W / 2;
-    const cy = this.cardsY + this.cardsH / 2;
-    // 结果遮罩右上角的「炫耀一下」（和别的游戏同一套入口）
-    share.drawResultChip(c, this,
-      { x: this.cx + this.cw - 10 - 96, y: this.cardsY + 10, w: 96, h: 28 },
-      { filled: true, label: t('app.shareCta') });
+    // 牌桌结算：贴纸面板压在半透明底上，终局手牌仍能透出来；分享戳由 resultPanel 统一画。
+    const rect = share.resultPanel(c, this, this.cardsY, this.cardsH, {
+      w: this.cw, radius: 14, alpha: 0.64,
+    });
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
     if (this.stage === GUESS) {
       const scale = fx.popScale(this.now - (this.resultAt || 0));
       c.save();

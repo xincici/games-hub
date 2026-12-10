@@ -287,8 +287,9 @@ class LogicPuzzleScene extends Scene {
     // 分数卡 + 新游戏/查看答案 + 两行候选区；320×568 用更紧凑的一档。
     // 棋盘主动缩一点，给两行候选块腾空间，也给 FAB 留更大的下边距。
     const compact = H < 650;
-    const scoreH = compact ? 56 : 64;
-    const optH = compact ? 48 : 56;
+    // 分数卡 / 操作卡高度和井字棋、关灯完全一致，不再按屏幕高度改卡片高度。
+    const scoreH = 72;
+    const optH = 72;
     const topGap = compact ? 8 : 10;
     const trayH = compact ? 100 : 110;
     const trayGap = compact ? 10 : 12;
@@ -859,21 +860,29 @@ class LogicPuzzleScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 2);
     const stats = this.mode === 'random'
       ? [
-        [t('logicpuzzle.bestStreak'), String(this.bestStreak)],
-        [t('logicpuzzle.currentStreak'), String(this.streak)],
+        ['trophy', t('logicpuzzle.bestStreak'), String(this.bestStreak)],
+        ['bolt', t('logicpuzzle.currentStreak'), String(this.streak)],
       ]
       : [
-        [t('logicpuzzle.highest'), this.best > 1 ? String(this.best - 1) : '—'],
-        [t('logicpuzzle.level'), String(this.level)],
+        ['trophy', t('logicpuzzle.highest'), this.best > 1 ? String(this.best - 1) : '—'],
+        ['puzzle', t('logicpuzzle.level'), String(this.level)],
       ];
     const q = this.cw / 2;
-    stats.forEach(([label, value], i) => {
-      if (i) D.divider(c, this.cx + q, this.scoreY + this.scoreH / 2, 24, T.border, 1);
+    stats.forEach(([icon, label, value], i) => {
       const x = this.cx + q * (i + 0.5);
-      D.text(c, label, x, this.scoreY + this.scoreH * 0.33, { size: 11, color: T.muted, align: 'center' });
+      const labelY = this.scoreY + this.scoreH * 0.33;
+      const labelW = D.measure(c, label, 11);
+      const iconSize = 12;
+      const gap = 4;
+      const gx = x - (iconSize + gap + labelW) / 2;
+      // 图标 + 标题作为一整组居中。
+      icons.draw(c, icon, gx + iconSize / 2, labelY, iconSize, T.muted);
+      D.text(c, label, gx + iconSize + gap, labelY, {
+        size: 11, color: T.muted, align: 'left',
+      });
       D.text(c, value, x, this.scoreY + this.scoreH * 0.69, {
         size: 21, weight: 'bold', color: i === 1 ? T.primary : T.text, align: 'center',
       });
@@ -1322,11 +1331,18 @@ class LogicPuzzleScene extends Scene {
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
     const titleSize = Math.max(14, Math.min(19, rect.w / 14));
-    D.text(c, final && !this.revealed ? t('logicpuzzle.allDone') : t('logicpuzzle.winTitle'), cx, cy - 40, {
+    // 320 的棋盘只有 145px 高：标题 / 副标题 / 关卡 / 两枚按钮必须整体上移并压紧，
+    // 否则两枚按钮竖排会越过棋盘下沿（share 面板冒烟也会报按钮越界）。
+    const tight = rect.h < 180;
+    const titleY = tight ? cy - 50 : cy - 40;
+    const subY = tight ? cy - 30 : cy - 18;
+    const statY = tight ? cy - 12 : cy + 4;
+    const btnY = tight ? cy + 2 : cy + 22;
+    D.text(c, final && !this.revealed ? t('logicpuzzle.allDone') : t('logicpuzzle.winTitle'), cx, titleY, {
       size: titleSize, weight: 'bold', color: T.win || T.primary, align: 'center',
     });
-    D.text(c, t('logicpuzzle.winSub'), cx, cy - 18, { size: 12, color: T.muted, align: 'center' });
-    D.text(c, `${t('logicpuzzle.level')} ${this.level}`, cx, cy + 4, {
+    D.text(c, t('logicpuzzle.winSub'), cx, subY, { size: 12, color: T.muted, align: 'center' });
+    D.text(c, `${t('logicpuzzle.level')} ${this.level}`, cx, statY, {
       size: 13, color: T.text, align: 'center',
     });
 
@@ -1356,19 +1372,19 @@ class LogicPuzzleScene extends Scene {
     const totalW = widths[0] + widths[1] + gap;
     if (totalW <= rect.w - 24) {
       const bx = cx - totalW / 2;
-      resultButton.draw(c, this, labels[0], 'replay', bx, cy + 22, {
+      resultButton.draw(c, this, labels[0], 'replay', bx, btnY, {
         id: 'result-replay', width: widths[0], onTap: () => this.replayLevel(),
       });
-      resultButton.draw(c, this, labels[1], primaryKind, bx + widths[0] + gap, cy + 22, {
+      resultButton.draw(c, this, labels[1], primaryKind, bx + widths[0] + gap, btnY, {
         id: primaryId, width: widths[1], onTap: primaryTap,
       });
     } else {
       // 320 的棋盘只有 ~185px，两枚按钮放不下一行：竖排，仍然居中。
-      const by1 = cy + 22;
+      const by1 = btnY;
       resultButton.draw(c, this, labels[0], 'replay', cx - widths[0] / 2, by1, {
         id: 'result-replay', width: widths[0], onTap: () => this.replayLevel(),
       });
-      resultButton.draw(c, this, labels[1], primaryKind, cx - widths[1] / 2, by1 + 34, {
+      resultButton.draw(c, this, labels[1], primaryKind, cx - widths[1] / 2, by1 + (tight ? 36 : 34), {
         id: primaryId, width: widths[1], onTap: primaryTap,
       });
     }

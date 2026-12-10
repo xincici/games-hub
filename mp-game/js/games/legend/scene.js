@@ -613,9 +613,9 @@ class LegendScene extends Scene {
     this.homeRect = { ...HEADER.HOME_RECT };
 
     this.scoreY = this.top + this.headerH + 12;
-    this.scoreH = 68;
+    this.scoreH = 72;
     this.optY = this.scoreY + this.scoreH + 12;
-    this.optH = 68;
+    this.optH = 72;
     const boardTop = this.optY + this.optH + 12;
 
     this.fabSize = FAB_SIZE;
@@ -758,7 +758,7 @@ class LegendScene extends Scene {
 
   drawStats(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const cells = [
       [t('legend.best'), String(this.best), T.text],
       [t('legend.score'), String(Math.round(scorefly.shown(this.scoreAnim, this.now))), T.primary],
@@ -767,7 +767,7 @@ class LegendScene extends Scene {
     const q = this.cw / cells.length;
     cells.forEach(([label, value, color], i) => {
       // 卡片内竖分隔线统一 24px、垂直居中（PITFALLS #37）
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
+
       const x = this.cx + q * (i + 0.5);
       D.text(c, label, x, this.scoreY + 20, { size: 9.5, color: T.muted, align: 'center' });
       D.text(c, value, x, this.scoreY + 43, { size: 18, weight: 'bold', color, align: 'center' });

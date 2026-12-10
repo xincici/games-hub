@@ -34,6 +34,17 @@ function fillRoundRect(c, x, y, w, h, r, fill) {
   c.fill();
   if (buttonish) {
     strokeRoundRect(c, x + 1, y + 1, w - 2, h - 2, r, C.border, 2);
+    // 主色 / 橙色操作按钮再补一道白色高光，和井字棋 / 关灯的糖果按钮一致。
+    // 不碰柠檬色 / 白色底：二者常用于数值贴纸和标题胶囊，重复高光会脏。
+    if (fill === T.primary || fill === T.god) {
+      c.save();
+      c.globalAlpha = 0.42;
+      const hh = Math.max(3, Math.min(7, h * 0.16));
+      roundRect(c, x + 8, y + 4, Math.max(0, w - 16), hh, hh / 2);
+      c.fillStyle = C.white;
+      c.fill();
+      c.restore();
+    }
   }
 }
 
@@ -135,6 +146,50 @@ function scoreCard(c, x, y, w, h, tokens, radius) {
   c.rotate(-0.12);
   fillRoundRect(c, -22, -5, 44, 10, 3, C.tape);
   c.restore();
+  // 右上角一颗小星星，和井字棋分数区同一处装饰。
+  const sx = x + w - 20;
+  const sy = y + 15;
+  const ss = 4;
+  c.save();
+  c.strokeStyle = C.gold;
+  c.lineWidth = 1.2;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(sx - ss, sy); c.lineTo(sx + ss, sy);
+  c.moveTo(sx, sy - ss); c.lineTo(sx, sy + ss);
+  c.stroke();
+  c.restore();
+}
+
+// 分数区糖果贴纸：一张奶油卡 + 等宽马卡龙色数值贴纸（和井字棋 / 关灯同款）。
+// 只画底色，不画文字；各游戏原来的 label / value / 爱心 / 计时器继续按原坐标画在上面。
+function scoreChips(c, x, y, w, h, tokens, count) {
+  scoreCard(c, x, y, w, h, tokens);
+  const C = stickerPalette.colors();
+  const n = Math.max(1, Math.floor(count) || 1);
+  // 和井字棋 / 关灯完全同款：左右各留 8px、内部小卡之间 8px、上下各留 10px。
+  const pad = 8;
+  const gap = 8;
+  const cw = (w - pad * 2 - gap * (n - 1)) / n;
+  const chipY = y + 10;
+  const chipH = Math.max(18, h - 20);
+  const fills = [C.lemon, C.sky, C.pink, C.mint];
+  for (let i = 0; i < n; i += 1) {
+    const cx = x + pad + i * (cw + gap);
+    roundRect(c, cx + 1, chipY + 3, cw, chipH, 12);
+    c.fillStyle = C.shadow;
+    c.fill();
+    roundRect(c, cx, chipY, cw, chipH, 12);
+    c.fillStyle = fills[i % fills.length];
+    c.fill();
+    strokeRoundRect(c, cx + 1, chipY + 1, cw - 2, chipH - 2, 12, C.border, 1.8);
+    c.save();
+    c.globalAlpha = 0.55;
+    roundRect(c, cx + 7, chipY + 5, Math.max(0, cw - 14), 5, 3);
+    c.fillStyle = C.white;
+    c.fill();
+    c.restore();
+  }
 }
 
 function circle(c, x, y, r, fill) {
@@ -222,6 +277,7 @@ module.exports = {
   measure,
   card,
   scoreCard,
+  scoreChips,
   circle,
   line,
   rgba,

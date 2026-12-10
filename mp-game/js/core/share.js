@@ -631,20 +631,51 @@ function panelRect(scene, top, height, opts) {
 }
 
 // 结算面板：遮罩 + 右上角分享入口（不带最小尺寸；需要时由调用方传 minW / minH）。
+// 把贴纸底色转成半透明：结算遮罩要能透出终局画面（棋盘 / 牌桌 / 终局手牌）。
+// 支持 #rgb / #rrggbb / rgb() / rgba()；无法解析时原样返回（宁可保守，也不要画出透明黑）。
+function withAlpha(color, alpha) {
+  const a = Math.max(0, Math.min(1, alpha));
+  const src = String(color || '');
+  const m = src.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if (m) return `rgba(${Math.round(+m[1])},${Math.round(+m[2])},${Math.round(+m[3])},${a})`;
+  const hx = src.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hx) {
+    let h = hx[1];
+    if (h.length === 3) h = h.split('').map((ch) => ch + ch).join('');
+    return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
+  }
+  return src;
+}
+
 function resultPanel(c, scene, top, height, opts) {
   const o = opts || {};
   const C = sticker.colors();
   const radius = o.radius != null ? o.radius : 14;
+  const alpha = o.alpha != null ? o.alpha : 0.74;
   const rect = panelRect(scene, top, height, o);
-  if (o.color) {
-    D.fillRoundRect(c, rect.x + 1, rect.y + 4, rect.w, rect.h, radius, C.shadow);
-    D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, o.color);
-    D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, radius, C.border, 3);
-  } else {
-    // 保留旧版 overlay 填充：部分游戏的冒烟断言会用它来确认遮罩严格贴合记录区。
+  // 不要再用「整块同尺寸 shadow 矩形」垫底：它是不透明的，会把终局画面整块盖住，
+  // 半透明面板只会透出这块 shadow 的颜色（猎手截图里那块米色就是这么来的）。
+  // 阴影改为只描边外扩，面板内部保持真正透出棋盘。
+  // 用 globalAlpha 而不是只依赖 fillStyle 的 rgba：真机 / 不同基础库对
+  // 半透明 fillStyle 的合成差异不会再让遮罩变成实色。底色先转成不透明。
+  if (!o.color) {
+    // 旧版 overlay 填充保留（1A2B 等冒烟会检查它严格贴合记录区），但几乎不可见。
+    c.save();
+    c.globalAlpha = 0.05;
     D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius, theme.tokens.overlay);
-    sticker.card(c, rect.x, rect.y, rect.w, rect.h, radius, C.cream, C, { shadow: 5, border: 3 });
+    c.restore();
   }
+  c.save();
+  c.globalAlpha = alpha;
+  D.fillRoundRect(c, rect.x, rect.y, rect.w, rect.h, radius,
+    withAlpha(o.color || C.cream, 1));
+  c.restore();
+  c.save();
+  c.shadowColor = C.shadow;
+  c.shadowBlur = 10;
+  c.shadowOffsetY = 4;
+  D.strokeRoundRect(c, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, radius, C.border, 3);
+  c.restore();
   // 所有胜利 / 失败遮罩统一：左上角手账胶带 + 一颗小星星。
   sticker.tape(c, rect.x + 32, rect.y + 2, 44, 10, C, -0.12);
   sticker.sparkle(c, rect.x + 20, rect.y + 56, 4, C.coral);

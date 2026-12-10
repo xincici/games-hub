@@ -410,7 +410,7 @@ class SoloScene extends Scene {
     this.scoreY = this.top + this.headerH + 12;
     this.scoreH = 72;
     this.optY = this.scoreY + this.scoreH + 12;
-    this.optH = 64;
+    this.optH = 72;
 
     this.fabSize = FAB_SIZE;
     this.helpFab = {
@@ -550,7 +550,7 @@ class SoloScene extends Scene {
   }
 
   drawScore(c, T) {
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const statW = this.cw / 3;
     const stats = [
       [t('solo.bestStreak'), this.best],
@@ -558,7 +558,6 @@ class SoloScene extends Scene {
       [t('solo.wall'), this.wall.length],
     ];
     stats.forEach(([label, value], i) => {
-      if (i) D.divider(c, this.cx + statW * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       const x = this.cx + statW * (i + 0.5);
       D.text(c, label, x, this.scoreY + 25, { size: 12, color: T.muted, align: 'center' });
       D.text(c, String(value), x, this.scoreY + 49, { size: 22, weight: 'bold', color: T.text, align: 'center' });

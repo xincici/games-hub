@@ -706,7 +706,7 @@ class AlchemyScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 4);
     const cols = 4;
     const colW = this.cw / cols;
     const labels = [t('alchemy.level'), t('alchemy.left'), t('alchemy.score'), t('alchemy.target')];
@@ -719,7 +719,6 @@ class AlchemyScene extends Scene {
       });
     }
     for (let i = 1; i < cols; i++) {
-      D.divider(c, this.cx + colW * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     }
     const progress = this.cfg && this.cfg.target ? this.score / this.cfg.target : 0;
     D.progressBar(c, this.cx, this.scoreY, this.cw, this.scoreH, progress, T.border, T.primary);

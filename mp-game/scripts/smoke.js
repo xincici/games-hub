@@ -937,7 +937,7 @@ i18n.setLang('cn');
     const origFill = D.fillRoundRect;
     const fills = [];
     D.fillRoundRect = (c, x, y, w, h, r, color) => {
-      fills.push({ x, y, w, h, color });
+      fills.push({ x, y, w, h, color, alpha: c.globalAlpha });
       return origFill(c, x, y, w, h, r, color);
     };
     home.achvAnim = 1;   // 展开动画走完：卡片才会按最终 alpha 画出来
@@ -1387,7 +1387,10 @@ i18n.setLang('cn');
   GAME_IDS.forEach((id) => {
     const SceneClass = require(path.join(ROOT, `js/games/${id}/scene`));
     const scene = new SceneClass(fakeApp);
-    fakeApp.sceneId = id;
+      fakeApp.sceneId = id;
+      // 分数卡 / 操作卡统一 72 高；扑克没有 optH（操作区是牌桌卡），combo 是外壳。
+      if (id !== 'combo') check(scene.scoreH === 72, `${id}: 分数卡高度 ${scene.scoreH}（应 72）`);
+      if (id !== 'combo' && id !== 'poker') check(scene.optH === 72, `${id}: 操作卡高度 ${scene.optH}（应 72）`);
     scene.helpOpen = true;
     scene.buttons = [];
     try {
@@ -2378,6 +2381,56 @@ i18n.setLang('cn');
   shareMod2.resultPanel = origPanel;
   Date.now = realNow;
   check(problems.length === 0, `结算面板：${problems.join('；')}`);
+}
+
+// ---------- 除井字棋 / 关灯外，其余 23 款分数区都必须用共享糖果贴纸 ----------
+{
+  const fs2 = require('fs');
+  const ids = ['match', 'point24', 'guess', 'detective', 'hunter', 'master', 'g2048',
+    'three', 'snake', 'link', 'puzzle', 'mirror', 'down', 'crush', 'sudoku', 'sort',
+    'slide', 'poker', 'combo', 'solo', 'logicpuzzle', 'quesheng', 'legend', 'gambler'];
+  const bad = ids.filter((id) => {
+    if (id === 'combo') return false; // 外壳，内嵌 alchemy / mahjong 各自有分数区
+    const src = fs2.readFileSync(path.join(ROOT, `js/games/${id}/scene.js`), 'utf8');
+    return !src.includes('D.scoreChips');
+  });
+  check(bad.length === 0, `分数区糖果贴纸：${bad.join(',')} 没接入 D.scoreChips`);
+}
+
+// ---------- 结算面板：贴纸底必须是半透明，能看到终局 ----------
+{
+  const shareMod3 = require(path.join(ROOT, 'js/core/share'));
+  const fills = [];
+  const orig = D.fillRoundRect;
+  D.fillRoundRect = (c, x, y, w, h, r, color) => {
+    fills.push({ x, y, w, h, color, alpha: c.globalAlpha });
+    return orig(c, x, y, w, h, r, color);
+  };
+  let rect;
+  try {
+    rect = shareMod3.resultPanel(makeCtx(), { cw: 300, buttons: [], addButton() {} }, 80, 220, {
+      w: 300, color: '#FFF6DF', share: false,
+    });
+  } finally {
+    D.fillRoundRect = orig;
+  }
+  const panelFill = fills.find((f) => Math.abs(f.x - rect.x) < 0.5 && Math.abs(f.y - rect.y) < 0.5
+    && Math.abs(f.w - rect.w) < 0.5 && Math.abs(f.h - rect.h) < 0.5);
+  const am = panelFill && String(panelFill.color).match(/^rgba\(.*,\s*([\d.]+)\)$/);
+  const fillA = am ? Number(am[1]) : 1;
+  const a = Math.min(fillA, panelFill && panelFill.alpha != null ? Number(panelFill.alpha) : 1);
+  if (!panelFill) {
+    check(false, `结算面板底色没有画出来`);
+  } else if (!(a <= 0.8)) {
+    check(false, `结算面板还是太不透明（alpha=${a}，应 ≤ 0.8）`);
+  } else {
+    check(true, '结算面板：贴纸底半透明');
+  }
+  // 不能再有整块同尺寸的 shadow 矩形垫底：它是不透明的，会把终局盖住。
+  const stickerCol = require(path.join(ROOT, 'js/core/sticker')).colors();
+  const cover = fills.find((f) => f.color === stickerCol.shadow
+    && Math.abs(f.w - rect.w) < 0.5 && Math.abs(f.h - rect.h) < 0.5);
+  check(!cover, '结算面板有一块不透明 shadow 垫底，会盖住终局画面');
 }
 
 // ---------- 对对碰：10 张（5 对）排成 3 / 4 / 3，每行居中 ----------
@@ -4875,9 +4928,9 @@ i18n.setLang('cn');
     if (!ids.includes(id)) problems.push(`逻辑拼图缺少按钮 ${id}`);
   });
   if (ids.some((id) => /^cell-/.test(id))) problems.push('棋盘仍然注册了逐格按钮（应整块拖动）');
-  const compact = sc.scoreH === 56;
+  const compact = H < 650;
   const topGap = compact ? 8 : 10;
-  if (!((sc.scoreH === 64 || sc.scoreH === 56) && (sc.optH === 56 || sc.optH === 48))) {
+  if (sc.scoreH !== 72 || sc.optH !== 72) {
     problems.push(`逻辑拼图顶部两栏尺寸不对（${sc.scoreH}/${sc.optH}）`);
   }
   if (sc.optY !== sc.scoreY + sc.scoreH + topGap || sc.boardY !== sc.optY + sc.optH + topGap) {

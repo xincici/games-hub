@@ -362,10 +362,8 @@ class DownScene extends Scene {
   }
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const third = this.cw / 3;
-    D.divider(c, this.cx + third, this.scoreY + this.scoreH / 2, 24, T.border, 1);
-    D.divider(c, this.cx + third * 2, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     D.text(c, t('down.best'), this.cx + third / 2, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });
     D.text(c, String(this.best), this.cx + third / 2, this.scoreY + 48, { size: 22, weight: 'bold', color: T.text, align: 'center' });
     D.text(c, t('down.score'), this.cx + third * 1.5, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });

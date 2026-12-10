@@ -333,9 +333,8 @@ class GuessScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 2);
     const half = this.cw / 2;
-    D.divider(c, this.cx + half, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     D.text(c, t('guess.bestStreak'), this.cx + half / 2, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });
     D.text(c, this.best ? String(this.best) : '--', this.cx + half / 2, this.scoreY + 48, { size: 22, weight: 'bold', color: T.text, align: 'center' });
     D.text(c, t('guess.curStreak'), this.cx + half + half / 2, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });

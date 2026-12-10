@@ -218,7 +218,7 @@ class Point24Scene extends Scene {
     this.headerH = HEADER.HEIGHT;
     this.homeRect = { ...HEADER.HOME_RECT };
     this.scoreY = this.top + this.headerH + 12;
-    this.scoreH = 88;
+    this.scoreH = 72;
     this.optY = this.scoreY + this.scoreH + 16;
     this.optH = 72;
     this.exprY = this.optY + this.optH + 16;
@@ -286,9 +286,8 @@ class Point24Scene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 2);
     const half = this.cw / 2;
-    D.divider(c, this.cx + half, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     D.text(c, t('point24.bestStreak'), this.cx + half / 2, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });
     D.text(c, String(this.best), this.cx + half / 2, this.scoreY + 49, { size: 22, weight: 'bold', color: T.text, align: 'center' });
     D.text(c, t('point24.streak'), this.cx + half + half / 2, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });

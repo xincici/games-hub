@@ -742,10 +742,8 @@ class SortScene extends Scene {
   }
 
   drawScore(c, T, piles) {
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const third = this.cw / 3;
-    D.divider(c, this.cx + third, this.scoreY + this.scoreH / 2, 24, T.border, 1);
-    D.divider(c, this.cx + third * 2, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     const done = logic.countDone(piles, this.cfg.copies);
     const midY = this.scoreY + this.scoreH / 2;
     const labelY = midY - 12;

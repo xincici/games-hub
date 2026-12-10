@@ -443,9 +443,8 @@ class SudokuScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 2);
     const half = this.cw / 2;
-    D.divider(c, this.cx + half, this.scoreY + this.scoreH / 2, 24, T.border, 1);
     // 最佳用时（空值占位 --:--）
     D.text(c, t('sudoku.bestScore'), this.cx + half / 2, this.scoreY + 24, { size: 12, color: T.muted, align: 'center' });
     D.text(c, this.best ? fmt(this.best) : '--:--', this.cx + half / 2, this.scoreY + 48, {

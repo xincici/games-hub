@@ -819,7 +819,7 @@ class QueshengScene extends Scene {
     this.scoreY = this.top + this.headerH + 12;
     this.scoreH = 72;
     this.optY = this.scoreY + this.scoreH + 12;
-    this.optH = 58;
+    this.optH = 72;
 
     this.gap = CELL_GAP;
     this.pad = BOARD_PAD;
@@ -906,7 +906,7 @@ class QueshengScene extends Scene {
   }
 
   drawScore(c, T) {
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 3);
     const left = this.countTiles();
     const cleared = HAND_TILES - left;
     const q = this.cw / 3;
@@ -918,7 +918,6 @@ class QueshengScene extends Scene {
     ];
     stats.forEach(([label, value, color], i) => {
       // 卡片内竖分隔线统一 24px、垂直居中（PITFALLS #37）
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       D.text(c, label, this.cx + q * (i + 0.5), this.scoreY + 23, {
         size: 12, color: T.muted, align: 'center',
       });

@@ -655,10 +655,10 @@ class GamblerScene extends Scene {
 
     // 统计条：最高关卡 / 关卡 / 连胜 / 生命（生命在最右，图标单独画）
     this.scoreY = this.top + this.headerH + 12;
-    this.scoreH = 64;
+    this.scoreH = 72;
     // 操作区：新游戏在左、查看答案（橙）在右，两格各 50%
     this.optY = this.scoreY + this.scoreH + 10;
-    this.optH = 58;   // 与雀圣操作卡同高
+    this.optH = 72;   // 与雀圣操作卡同高
 
     // 底部两个 FAB：帮助 + 模式切换（结算时也保持显示）
     this.fabSize = FAB_SIZE;
@@ -791,7 +791,7 @@ class GamblerScene extends Scene {
 
   drawScore(c) {
     const T = theme.tokens;
-    D.scoreCard(c, this.cx, this.scoreY, this.cw, this.scoreH, T);
+    D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 4);
     const q = this.cw / 4;
     const stats = [
       [t('gambler.best'), this.bestCleared() ? String(this.bestCleared()) : '--'],
@@ -800,7 +800,6 @@ class GamblerScene extends Scene {
       [t('gambler.lives'), ''],
     ];
     stats.forEach(([label, value], i) => {
-      if (i) D.divider(c, this.cx + q * i, this.scoreY + this.scoreH / 2, 24, T.border, 1);
       const x = this.cx + q * (i + 0.5);
       D.text(c, label, x, this.scoreY + 21, {
         size: fitFont(c, label, q - 8, 10.5, 'normal'), color: T.muted, align: 'center',
