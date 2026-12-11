@@ -4979,8 +4979,12 @@ i18n.setLang('cn');
     D.text = (c, str, ...rest) => { texts.push(String(str)); return oldText(c, str, ...rest); };
     D.progressBar = () => { bars += 1; };
     try { sc.render(makeCtx()); } finally { D.text = oldText; D.progressBar = oldProgress; }
-    if (!texts.includes('最高关卡') || !texts.includes('当前关卡')) problems.push('闯关模式分数区没有最高 / 当前关卡');
-    if (texts.includes('最长连胜') || texts.includes('当前连胜')) problems.push('闯关模式不应显示连胜');
+    const hasT = (needle) => texts.some((x) => x.includes(needle));
+    if (!texts.some((x) => x.includes('🏆') && x.includes('最高关卡'))
+      || !texts.some((x) => x.includes('🎯') && x.includes('当前关卡'))) {
+      problems.push('闯关模式分数区没有「图标 + 最高 / 当前关卡」');
+    }
+    if (texts.some((x) => x.includes('最长连胜') || x.includes('当前连胜'))) problems.push('闯关模式不应显示连胜');
     if (texts.includes('已放') || texts.includes('步数')) problems.push('分数区还留着旧字段');
     if (bars > 0) problems.push('分数区还在画进度条');
   }
@@ -5144,8 +5148,11 @@ i18n.setLang('cn');
       const oldText = D.text;
       D.text = (c, str, ...rest) => { texts.push(String(str)); return oldText(c, str, ...rest); };
       try { sc.render(makeCtx()); } finally { D.text = oldText; }
-      if (!texts.includes('最长连胜') || !texts.includes('当前连胜')) problems.push('随机模式分数区没有最长 / 当前连胜');
-      if (texts.includes('最高关卡')) problems.push('随机模式不应显示最高关卡');
+      if (!texts.some((x) => x.includes('🏆') && x.includes('最长连胜'))
+      || !texts.some((x) => x.includes('🔥') && x.includes('当前连胜'))) {
+      problems.push('随机模式分数区没有「图标 + 最长 / 当前连胜」');
+    }
+      if (texts.some((x) => x.includes('最高关卡'))) problems.push('随机模式不应显示最高关卡');
       if (!texts.includes('随机模式')) problems.push('随机模式左侧没有固定模式文案');
       if (texts.includes('闯关模式')) problems.push('随机模式仍显示闯关模式文案');
     }

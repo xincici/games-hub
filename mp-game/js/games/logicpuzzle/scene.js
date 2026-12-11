@@ -863,26 +863,17 @@ class LogicPuzzleScene extends Scene {
     D.scoreChips(c, this.cx, this.scoreY, this.cw, this.scoreH, T, 2);
     const stats = this.mode === 'random'
       ? [
-        ['trophy', t('logicpuzzle.bestStreak'), String(this.bestStreak)],
-        ['bolt', t('logicpuzzle.currentStreak'), String(this.streak)],
+        [t('logicpuzzle.bestStreak'), String(this.bestStreak)],
+        [t('logicpuzzle.currentStreak'), String(this.streak)],
       ]
       : [
-        ['trophy', t('logicpuzzle.highest'), this.best > 1 ? String(this.best - 1) : '—'],
-        ['puzzle', t('logicpuzzle.level'), String(this.level)],
+        [t('logicpuzzle.highest'), this.best > 1 ? String(this.best - 1) : '—'],
+        [t('logicpuzzle.level'), String(this.level)],
       ];
     const q = this.cw / 2;
-    stats.forEach(([icon, label, value], i) => {
+    stats.forEach(([label, value], i) => {
       const x = this.cx + q * (i + 0.5);
-      const labelY = this.scoreY + this.scoreH * 0.33;
-      const labelW = D.measure(c, label, 11);
-      const iconSize = 12;
-      const gap = 4;
-      const gx = x - (iconSize + gap + labelW) / 2;
-      // 图标 + 标题作为一整组居中。
-      icons.draw(c, icon, gx + iconSize / 2, labelY, iconSize, T.muted);
-      D.text(c, label, gx + iconSize + gap, labelY, {
-        size: 11, color: T.muted, align: 'left',
-      });
+      D.text(c, label, x, this.scoreY + this.scoreH * 0.33, { size: 11, color: T.muted, align: 'center' });
       D.text(c, value, x, this.scoreY + this.scoreH * 0.69, {
         size: 21, weight: 'bold', color: i === 1 ? T.primary : T.text, align: 'center',
       });

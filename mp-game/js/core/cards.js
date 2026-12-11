@@ -108,14 +108,60 @@ function drawBack(c, mode, x, y, w, h, backIcon, backFallback) {
     D.strokeRoundRect(c, x + 4, y + 4, w - 8, h - 8, 6, 'rgba(255,255,255,0.24)', 1);
     return;
   }
-  D.fillRoundRect(c, x, y, w, h, 8, T.primary);
+  // emoji 牌背：贴纸立体感 = 底部投影 + 上下渐变 + 内圈亮边 + 图标投影。
+  // 侦探 / 猎手原来直接用 D.fillRoundRect 平铺主色，看起来是一块没有厚度的色板。
+  D.fillRoundRect(c, x + 1, y + 3, w, h, 8, 'rgba(0,0,0,0.22)');
+  D.roundRect(c, x, y, w, h, 8);
+  c.fillStyle = T.primary;
+  c.fill();
+  c.save();
+  D.roundRect(c, x, y, w, h, 8);
+  c.clip();
+  const sheen = c.createLinearGradient(x, y, x, y + h);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.30)');
+  sheen.addColorStop(0.42, 'rgba(255,255,255,0.06)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.20)');
+  c.fillStyle = sheen;
+  c.fillRect(x, y, w, h);
+  c.restore();
+  // 顶部高光：一层向下淡出的柔和光泽 + 一道两端淡出的细高光，
+  // 比原来一条实心白条更像塑料/贴纸的厚度，不会像贴了一条胶带。
+  c.save();
+  D.roundRect(c, x, y, w, h, 8);
+  c.clip();
+  const sheenH = Math.max(5, Math.min(10, h * 0.16));
+  const topGloss = c.createLinearGradient(0, y + 2, 0, y + 2 + sheenH);
+  topGloss.addColorStop(0, 'rgba(255,255,255,0.46)');
+  topGloss.addColorStop(0.5, 'rgba(255,255,255,0.13)');
+  topGloss.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = topGloss;
+  D.roundRect(c, x + 6, y + 2, Math.max(0, w - 12), sheenH, sheenH * 0.45);
+  c.fill();
+  const inset = w > 36 ? 12 : 6;
+  const spec = c.createLinearGradient(x + inset, 0, x + w - inset, 0);
+  spec.addColorStop(0, 'rgba(255,255,255,0)');
+  spec.addColorStop(0.2, 'rgba(255,255,255,0.46)');
+  spec.addColorStop(0.5, 'rgba(255,255,255,0.66)');
+  spec.addColorStop(0.8, 'rgba(255,255,255,0.46)');
+  spec.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = spec;
+  D.roundRect(c, x + inset, y + 4, Math.max(0, w - inset * 2), 1.5, 0.75);
+  c.fill();
+  c.restore();
+  D.strokeRoundRect(c, x + 0.5, y + 0.5, w - 1, h - 1, 7, 'rgba(255,255,255,0.34)', 1);
+  D.strokeRoundRect(c, x, y, w, h, 8, 'rgba(0,0,0,0.16)', 1);
   const iconKey = backIcon || 'bulb';
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.28)';
+  c.shadowBlur = 4;
+  c.shadowOffsetY = 1;
   if (!icons.draw(c, iconKey, x + w / 2, y + h / 2, Math.max(10, w * 0.42), '#ffffff')) {
     D.text(c, backFallback || '💡', x + w / 2, y + h / 2, {
       size: Math.max(10, w * 0.38), color: '#fff', align: 'center',
       family: '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif',
     });
   }
+  c.restore();
 }
 
 function pokerRadius(w) {
